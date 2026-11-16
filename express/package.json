@@ -12,8 +12,8 @@
         "lint": "biome check .",
         "lint:fix": "biome check --write .",
         "format": "biome format --write .",
-        "verify": "npm run lint:fix && npm run typecheck && npm run db:migrate && npm test",
-        "ci": "biome ci . && npm run typecheck && npm run test:report",
+        "verify": "pnpm run lint:fix && pnpm run typecheck && pnpm run db:migrate && pnpm test",
+        "ci": "biome ci . && pnpm run typecheck && pnpm run test:report",
         "test:report": "cross-env NODE_ENV=test mocha --reporter mochawesome --reporter-options reportDir=reports/mocha,reportFilename=index,reportTitle=Masakan_Kartika_API,charts=true,inlineAssets=true",
         "test:coverage": "cross-env NODE_ENV=test c8 mocha --no-parallel"
     },
