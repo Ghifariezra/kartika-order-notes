@@ -1,15 +1,7 @@
 {
-    "include": [
-        "src/**/*.ts"
-    ],
-    "exclude": [
-        "src/index.ts"
-    ],
+    "include": ["src/**/*.ts"],
+    "exclude": ["src/index.ts"],
     "exclude-after-remap": true,
-    "reporter": [
-        "text-summary",
-        "html",
-        "lcovonly"
-    ],
+    "reporter": ["text-summary", "html", "lcovonly"],
     "reports-dir": "reports/coverage"
 }
