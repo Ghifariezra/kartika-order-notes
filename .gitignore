@@ -1,0 +1,17 @@
+﻿node_modules/
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+dist/
+build/
+coverage/
+reports/
+.nyc_output/
+.DS_Store
+Thumbs.db
+codebase-dump.txt
+*.log
+data/real/

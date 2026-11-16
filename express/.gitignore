@@ -1,0 +1,37 @@
+# dependencies
+node_modules/
+
+# build output (tsc hanya noEmit, tapi jaga-jaga)
+dist/
+*.tsbuildinfo
+
+# environment: kredensial Neon dan key tidak boleh masuk repo
+.env
+.env.*
+!.env.example
+
+# hasil generate script/dump
+codebase-dump*.txt
+
+# test dan log
+coverage/
+.nyc_output/
+*.log
+npm-debug.log*
+
+# report 
+reports/
+mochawesome-report/
+
+# script
+scripts/read-files.js
+
+# editor: hanya settings.json yang dibagikan ke tim
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

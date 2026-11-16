@@ -1,0 +1,10 @@
+{
+    "node-option": ["import=tsx"],
+    "extension": ["ts"],
+    "spec": ["tests/**/*.test.ts"],
+    "require": ["mochawesome/register", "tests/setup/global-fixtures.ts"],
+    "parallel": true,
+    "jobs": 3,
+    "timeout": 20000,
+    "exit": true
+}
