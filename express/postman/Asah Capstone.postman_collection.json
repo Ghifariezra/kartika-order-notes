@@ -1,0 +1,248 @@
+{
+  "info": {
+    "_postman_id": "17b83066-f5f5-4d67-b697-a75122d46131",
+    "name": "Asah Capstone",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "30110966"
+  },
+  "item": [
+    {
+      "name": "Express",
+      "item": [
+        {
+          "name": "Orders",
+          "item": [
+            {
+              "name": "Order Get By ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Express — GET /api/v1/orders/:orderId/services\n// EP/BVA: invalid ID format, BIGINT overflow, valid-but-missing parent.\n// The collection item itself remains the original request.\n\nconst parts = pm.request.url.path;\nconst orderIndex = parts.indexOf(\"orders\");\nconst orderId = String(parts[orderIndex + 1]);\nconst baseUrl = (pm.variables.get(\"ExpressBaseURL\") || \"\").replace(/\\/+$/, \"\");\nconst rootPath = `/api/v1/orders/${encodeURIComponent(orderId)}/services`;\nconst BIGINT_MAX = \"9223372036854775807\";\nconst INT_MAX = 2147483647;\nconst mealRank = { pagi: 1, siang: 2, malam: 3 };\n\nfunction isPositiveBigintId(value) {\n    if (typeof value !== \"string\" || !/^[1-9]\\d*$/.test(value)) return false;\n    return value.length < BIGINT_MAX.length ||\n        (value.length === BIGINT_MAX.length && value <= BIGINT_MAX);\n}\n\nfunction isTimestamp(value) {\n    return typeof value === \"string\" && Number.isFinite(Date.parse(value));\n}\n\nfunction isValidCalendarDate(value) {\n    if (typeof value !== \"string\" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;\n    const parsed = new Date(`${value}T00:00:00.000Z`);\n    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;\n}\n\nfunction assertServiceRecord(service, label) {\n    pm.expect(service, label).to.be.an(\"object\");\n    pm.expect(isPositiveBigintId(service.id), `${label}.id`).to.eql(true);\n    pm.expect(isPositiveBigintId(service.order_id), `${label}.order_id`).to.eql(true);\n    pm.expect(isValidCalendarDate(service.service_date), `${label}.service_date`).to.eql(true);\n    pm.expect([\"pagi\", \"siang\", \"malam\"]).to.include(service.meal_period);\n    pm.expect(\n        service.ready_time === null ||\n        (typeof service.ready_time === \"string\" && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(service.ready_time)),\n        `${label}.ready_time`,\n    ).to.eql(true);\n    pm.expect(Number.isInteger(service.portion_count) &&\n        service.portion_count >= 1 && service.portion_count <= INT_MAX,\n        `${label}.portion_count`).to.eql(true);\n    pm.expect(\n        service.serving_style === null ||\n        [\"prasmanan\", \"nasi_kotak\", \"lainnya\"].includes(service.serving_style),\n        `${label}.serving_style`,\n    ).to.eql(true);\n    pm.expect(service.package_name === null || typeof service.package_name === \"string\").to.eql(true);\n    for (const field of [\"unit_price\", \"service_amount\"]) {\n        pm.expect(\n            service[field] === null ||\n            (typeof service[field] === \"string\" && /^\\d+$/.test(service[field])),\n            `${label}.${field}`,\n        ).to.eql(true);\n    }\n    pm.expect(service.notes === null || typeof service.notes === \"string\").to.eql(true);\n    pm.expect(isTimestamp(service.created_at), `${label}.created_at`).to.eql(true);\n    pm.expect(isTimestamp(service.updated_at), `${label}.updated_at`).to.eql(true);\n    pm.expect(service.menu_items, `${label}.menu_items`).to.be.an(\"array\");\n\n    service.menu_items.forEach((item, index) => {\n        const itemLabel = `${label}.menu_items[${index}]`;\n        pm.expect(isPositiveBigintId(item.id), `${itemLabel}.id`).to.eql(true);\n        pm.expect(item.service_id, `${itemLabel}.service_id`).to.eql(service.id);\n        pm.expect(typeof item.item_name === \"string\" &&\n            item.item_name.trim().length >= 1 && item.item_name.length <= 180,\n            `${itemLabel}.item_name`).to.eql(true);\n        pm.expect(\n            item.quantity === null ||\n            (typeof item.quantity === \"string\" &&\n                /^\\d+(\\.\\d{1,2})?$/.test(item.quantity) &&\n                Number(item.quantity) > 0 &&\n                Number(item.quantity) <= 99999999.99),\n            `${itemLabel}.quantity`,\n        ).to.eql(true);\n        pm.expect(item.quantity_unit === null || typeof item.quantity_unit === \"string\").to.eql(true);\n        pm.expect(Number.isInteger(item.sort_order) &&\n            item.sort_order >= 1 && item.sort_order <= 32767,\n            `${itemLabel}.sort_order`).to.eql(true);\n        pm.expect(item.notes === null || typeof item.notes === \"string\").to.eql(true);\n        pm.expect(isTimestamp(item.created_at), `${itemLabel}.created_at`).to.eql(true);\n\n        if (index > 0) {\n            pm.expect(item.sort_order, `${itemLabel}.sort_order order`)\n                .to.be.at.least(service.menu_items[index - 1].sort_order);\n        }\n    });\n}\n\nfunction sendApi(method, path, body, callback) {\n    const options = {\n        url: `${baseUrl}${path}`,\n        method,\n        header: { \"Content-Type\": \"application/json\" },\n    };\n    if (body !== undefined) {\n        options.body = { mode: \"raw\", raw: JSON.stringify(body) };\n    }\n    pm.sendRequest(options, callback);\n}\n\nfunction expectErrorProbe(name, method, path, body, expectedStatus, expectedCode) {\n    sendApi(method, path, body, (error, response) => {\n        pm.test(name, () => {\n            pm.expect(Boolean(error), \"pm.sendRequest error\").to.eql(false);\n            pm.expect(response, \"response exists\").to.exist;\n            if (!response) return;\n            pm.expect(response.code).to.eql(expectedStatus);\n            const payload = response.json();\n            pm.expect(payload.success).to.eql(false);\n            pm.expect(payload.error.code).to.eql(expectedCode);\n            pm.expect(payload.error.message).to.be.a(\"string\").and.not.empty;\n        });\n    });\n}\n\nconst payload = pm.response.json();\nconst isSuccessfulList =\n    pm.response.code === 200 &&\n    payload.success === true &&\n    Array.isArray(payload.data);\n\npm.test(\"GET collection returns 200 and success envelope\", () => {\n    pm.response.to.have.status(200);\n    pm.expect(payload.success).to.eql(true);\n    pm.expect(payload.data).to.be.an(\"array\");\n});\n\npm.test(\"Response Content-Type is JSON\", () => {\n    pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\");\n});\n\npm.test(\"Response time is below 5000 ms\", () => {\n    pm.expect(pm.response.responseTime).to.be.below(5000);\n});\n\nif (isSuccessfulList) {\n    pm.test(\"Every service satisfies the response contract and BVA constraints\", () => {\n        payload.data.forEach((service, index) => {\n            assertServiceRecord(service, `data[${index}]`);\n            pm.expect(service.order_id, `data[${index}].order_id`).to.eql(orderId);\n        });\n    });\n\n    pm.test(\"Services are ordered by date, meal period, then ID\", () => {\n        for (let index = 1; index < payload.data.length; index += 1) {\n            const previous = payload.data[index - 1];\n            const current = payload.data[index];\n            const ordered =\n                previous.service_date < current.service_date ||\n                (previous.service_date === current.service_date &&\n                    mealRank[previous.meal_period] < mealRank[current.meal_period]) ||\n                (previous.service_date === current.service_date &&\n                    mealRank[previous.meal_period] === mealRank[current.meal_period] &&\n                    (previous.id.length < current.id.length ||\n                        (previous.id.length === current.id.length && previous.id <= current.id)));\n            pm.expect(ordered, `data[${index}] sorting`).to.eql(true);\n        }\n    });\n\n    if (payload.data.length > 0) {\n        pm.collectionVariables.set(\"serviceId\", payload.data[0].id);\n    } else {\n        pm.collectionVariables.unset(\"serviceId\");\n    }\n}\n\n// Decision-table probes: invalid parent ID, out-of-range BIGINT, and valid-but-missing parent.\nexpectErrorProbe(\n    \"EP: orderId zero is rejected before querying the repository\",\n    \"GET\",\n    \"/api/v1/orders/0/services\",\n    undefined,\n    400,\n    \"VALIDATION_ERROR\",\n);\nexpectErrorProbe(\n    \"BVA: orderId above BIGINT maximum is rejected\",\n    \"GET\",\n    \"/api/v1/orders/9223372036854775808/services\",\n    undefined,\n    400,\n    \"VALIDATION_ERROR\",\n);\nexpectErrorProbe(\n    \"Decision table: valid parent ID with no matching order returns ORDER_NOT_FOUND\",\n    \"GET\",\n    `/api/v1/orders/${BIGINT_MAX}/services`,\n    undefined,\n    404,\n    \"ORDER_NOT_FOUND\",\n);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{ExpressBaseURL}}/api/v1/orders/1/services",
+                  "host": [
+                    "{{ExpressBaseURL}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "orders",
+                    "1",
+                    "services"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Add Order",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Express — POST /api/v1/orders/:orderId/services\n// Main request verifies the submitted create. Follow-up probes cover EP/BVA and are cleaned up.\n\nconst parts = pm.request.url.path;\nconst orderIndex = parts.indexOf(\"orders\");\nconst orderId = String(parts[orderIndex + 1]);\nconst baseUrl = (pm.variables.get(\"ExpressBaseURL\") || \"\").replace(/\\/+$/, \"\");\nconst rootPath = `/api/v1/orders/${encodeURIComponent(orderId)}/services`;\nconst BIGINT_MAX = \"9223372036854775807\";\nconst INT_MAX = 2147483647;\nconst QUANTITY_MAX = 99999999.99;\n\nfunction isPositiveBigintId(value) {\n    if (typeof value !== \"string\" || !/^[1-9]\\d*$/.test(value)) return false;\n    return value.length < BIGINT_MAX.length ||\n        (value.length === BIGINT_MAX.length && value <= BIGINT_MAX);\n}\n\nfunction isTimestamp(value) {\n    return typeof value === \"string\" && Number.isFinite(Date.parse(value));\n}\n\nfunction sendApi(method, path, body, callback) {\n    const options = {\n        url: `${baseUrl}${path}`,\n        method,\n        header: { \"Content-Type\": \"application/json\" },\n    };\n    if (body !== undefined) {\n        options.body = { mode: \"raw\", raw: JSON.stringify(body) };\n    }\n    pm.sendRequest(options, callback);\n}\n\nfunction expectErrorProbe(name, method, path, body, expectedStatus, expectedCode) {\n    sendApi(method, path, body, (error, response) => {\n        pm.test(name, () => {\n            pm.expect(Boolean(error), \"pm.sendRequest error\").to.eql(false);\n            pm.expect(response, \"response exists\").to.exist;\n            if (!response) return;\n            pm.expect(response.code).to.eql(expectedStatus);\n            const payload = response.json();\n            pm.expect(payload.success).to.eql(false);\n            pm.expect(payload.error.code).to.eql(expectedCode);\n            pm.expect(payload.error.message).to.be.a(\"string\").and.not.empty;\n        });\n    });\n}\n\nfunction boundaryCreateAndCleanup(label, portionCount, quantity) {\n    const readyTime = portionCount === 1 ? \"00:00\" : \"23:59\";\n    const body = {\n        service_date: submittedBody.service_date,\n        meal_period: \"siang\",\n        ready_time: readyTime,\n        portion_count: portionCount,\n        menu_items: [{\n            item_name: `BVA ${label}`,\n            quantity,\n            quantity_unit: \"porsi\",\n        }],\n        notes: \"__postman_bva_temporary__\",\n    };\n\n    sendApi(\"POST\", rootPath, body, (error, response) => {\n        let serviceId;\n        pm.test(`${label}: accepted boundary is persisted`, () => {\n            pm.expect(Boolean(error)).to.eql(false);\n            pm.expect(response).to.exist;\n            if (!response) return;\n            pm.expect(response.code).to.eql(201);\n            const result = response.json();\n            pm.expect(result.success).to.eql(true);\n            pm.expect(result.data.portion_count).to.eql(portionCount);\n            pm.expect(result.data.ready_time).to.eql(readyTime);\n            pm.expect(result.data.menu_items).to.have.length(1);\n            pm.expect(Number(result.data.menu_items[0].quantity)).to.eql(quantity);\n            pm.expect(isPositiveBigintId(result.data.id)).to.eql(true);\n            serviceId = result.data.id;\n        });\n\n        if (!serviceId) return;\n        sendApi(\"DELETE\", `${rootPath}/${encodeURIComponent(serviceId)}`, undefined, (deleteError, deleteResponse) => {\n            pm.test(`${label}: temporary boundary record is cleaned up`, () => {\n                pm.expect(Boolean(deleteError)).to.eql(false);\n                pm.expect(deleteResponse).to.exist;\n                if (!deleteResponse) return;\n                pm.expect(deleteResponse.code).to.eql(200);\n                const deleted = deleteResponse.json();\n                pm.expect(deleted.success).to.eql(true);\n                pm.expect(deleted.data).to.include({ id: serviceId, deleted: true });\n            });\n        });\n    });\n}\n\nlet submittedBody = {};\ntry {\n    submittedBody = JSON.parse(pm.request.body.raw || \"{}\");\n} catch (error) {\n    pm.test(\"POST request body is valid JSON\", () => {\n        pm.expect(error, \"invalid request JSON\").to.equal(null);\n    });\n}\n\nconst result = pm.response.json();\nconst created = pm.response.code === 201 && result.success === true && result.data;\n\npm.test(\"POST creates a service with HTTP 201\", () => {\n    pm.response.to.have.status(201);\n    pm.expect(result.success).to.eql(true);\n    pm.expect(result.data).to.be.an(\"object\");\n});\n\npm.test(\"Created service satisfies ID, enum, timestamp, and BVA constraints\", () => {\n    const service = result.data;\n    pm.expect(isPositiveBigintId(service.id)).to.eql(true);\n    pm.expect(service.order_id).to.eql(orderId);\n    pm.expect([\"pagi\", \"siang\", \"malam\"]).to.include(service.meal_period);\n    pm.expect(Number.isInteger(service.portion_count) &&\n        service.portion_count >= 1 && service.portion_count <= INT_MAX).to.eql(true);\n    pm.expect(isTimestamp(service.created_at)).to.eql(true);\n    pm.expect(isTimestamp(service.updated_at)).to.eql(true);\n    pm.expect(service.menu_items).to.be.an(\"array\");\n});\n\npm.test(\"Persisted scalar values match the submitted payload\", () => {\n    pm.expect(result.data.service_date).to.eql(submittedBody.service_date);\n    pm.expect(result.data.meal_period).to.eql(submittedBody.meal_period);\n    pm.expect(result.data.ready_time).to.eql(submittedBody.ready_time ?? null);\n    pm.expect(result.data.portion_count).to.eql(submittedBody.portion_count);\n    pm.expect(result.data.serving_style).to.eql(submittedBody.serving_style ?? null);\n    pm.expect(result.data.package_name).to.eql(submittedBody.package_name ?? null);\n    pm.expect(String(result.data.unit_price)).to.eql(String(submittedBody.unit_price));\n    pm.expect(String(result.data.service_amount)).to.eql(String(submittedBody.service_amount));\n});\n\npm.test(\"Menu items are persisted in request order with positive quantity and sort_order\", () => {\n    const expectedItems = submittedBody.menu_items || [];\n    pm.expect(result.data.menu_items).to.have.length(expectedItems.length);\n    expectedItems.forEach((expected, index) => {\n        const actual = result.data.menu_items[index];\n        pm.expect(actual.item_name).to.eql(expected.item_name.trim());\n        pm.expect(actual.quantity === null ? null : Number(actual.quantity))\n            .to.eql(expected.quantity ?? null);\n        pm.expect(actual.quantity_unit).to.eql(expected.quantity_unit ?? null);\n        pm.expect(actual.sort_order).to.eql(expected.sort_order ?? index + 1);\n        pm.expect(actual.sort_order).to.be.within(1, 32767);\n        if (actual.quantity !== null) {\n            pm.expect(Number(actual.quantity)).to.be.within(0.01, QUANTITY_MAX);\n            pm.expect(Number(actual.quantity) * 100 % 1).to.be.closeTo(0, 0.000001);\n        }\n    });\n});\n\npm.test(\"POST response time is below 5000 ms and Content-Type is JSON\", () => {\n    pm.expect(pm.response.responseTime).to.be.below(5000);\n    pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\");\n});\n\nif (created) {\n    pm.collectionVariables.set(\"serviceId\", result.data.id);\n    pm.collectionVariables.set(\"createdServiceSnapshot\", JSON.stringify(result.data));\n} else {\n    pm.collectionVariables.unset(\"serviceId\");\n    pm.collectionVariables.unset(\"createdServiceSnapshot\");\n}\n\n// EP: required field / enum / lower boundary. BVA: INTEGER maximum and quantity precision.\nconst invalidRequired = { ...submittedBody };\ndelete invalidRequired.service_date;\nexpectErrorProbe(\n    \"EP: missing required service_date is rejected\",\n    \"POST\",\n    rootPath,\n    invalidRequired,\n    400,\n    \"VALIDATION_ERROR\",\n);\n\nexpectErrorProbe(\n    \"EP: impossible calendar date is rejected\",\n    \"POST\",\n    rootPath,\n    { ...submittedBody, service_date: \"2026-02-31\" },\n    400,\n    \"VALIDATION_ERROR\",\n);\n\nexpectErrorProbe(\n    \"EP: unsupported meal_period is rejected\",\n    \"POST\",\n    rootPath,\n    { ...submittedBody, meal_period: \"brunch\" },\n    400,\n    \"VALIDATION_ERROR\",\n);\n\nexpectErrorProbe(\n    \"BVA: portion_count 0 is below the minimum\",\n    \"POST\",\n    rootPath,\n    { ...submittedBody, portion_count: 0 },\n    400,\n    \"VALIDATION_ERROR\",\n);\n\nexpectErrorProbe(\n    \"BVA: portion_count INTEGER_MAX + 1 is rejected\",\n    \"POST\",\n    rootPath,\n    { ...submittedBody, portion_count: INT_MAX + 1 },\n    400,\n    \"VALIDATION_ERROR\",\n);\n\nconst invalidQuantityBody = {\n    ...submittedBody,\n    menu_items: [{ item_name: \"Invalid quantity\", quantity: 0, quantity_unit: \"porsi\" }],\n};\nexpectErrorProbe(\n    \"BVA: menu quantity 0 is below the positive minimum\",\n    \"POST\",\n    rootPath,\n    invalidQuantityBody,\n    400,\n    \"VALIDATION_ERROR\",\n);\n\nexpectErrorProbe(\n    \"BVA: menu quantity above NUMERIC(10,2) maximum is rejected\",\n    \"POST\",\n    rootPath,\n    { ...submittedBody, menu_items: [{ item_name: \"Invalid max\", quantity: 100000000 }] },\n    400,\n    \"VALIDATION_ERROR\",\n);\n\nexpectErrorProbe(\n    \"BVA: menu quantity with more than two decimal places is rejected\",\n    \"POST\",\n    rootPath,\n    { ...submittedBody, menu_items: [{ item_name: \"Invalid precision\", quantity: 1.001 }] },\n    400,\n    \"VALIDATION_ERROR\",\n);\n\nexpectErrorProbe(\n    \"BVA: ready_time 24:00 is outside the valid time range\",\n    \"POST\",\n    rootPath,\n    { ...submittedBody, ready_time: \"24:00\" },\n    400,\n    \"VALIDATION_ERROR\",\n);\n\nexpectErrorProbe(\n    \"EP: zero orderId is rejected\",\n    \"POST\",\n    \"/api/v1/orders/0/services\",\n    submittedBody,\n    400,\n    \"VALIDATION_ERROR\",\n);\n\nexpectErrorProbe(\n    \"Decision table: valid payload with missing parent returns ORDER_NOT_FOUND\",\n    \"POST\",\n    `/api/v1/orders/${BIGINT_MAX}/services`,\n    submittedBody,\n    404,\n    \"ORDER_NOT_FOUND\",\n);\n\n// Accepted lower and upper boundaries are created temporarily and deleted immediately.\nif (created && isTimestamp(submittedBody.service_date + \"T00:00:00.000Z\")) {\n    boundaryCreateAndCleanup(\"BVA minimum (portion_count=1, quantity=0.01)\", 1, 0.01);\n    boundaryCreateAndCleanup(\"BVA maximum (portion_count=INTEGER_MAX, quantity=99,999,999.99)\", INT_MAX, QUANTITY_MAX);\n}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n  \"service_date\": \"2026-12-01\",\r\n  \"meal_period\": \"siang\",\r\n  \"ready_time\": \"11:30\",\r\n  \"portion_count\": 50,\r\n  \"serving_style\": \"nasi_kotak\",\r\n  \"package_name\": \"Paket A\",\r\n  \"unit_price\": 35000,\r\n  \"service_amount\": 1750000,\r\n  \"menu_items\": [\r\n    { \"item_name\": \"Nasi putih\", \"quantity\": 50, \"quantity_unit\": \"porsi\" },\r\n    { \"item_name\": \"Ayam bakar\", \"quantity\": 50, \"quantity_unit\": \"potong\" }\r\n  ]\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{ExpressBaseURL}}/api/v1/orders/1/services",
+                  "host": [
+                    "{{ExpressBaseURL}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "orders",
+                    "1",
+                    "services"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Update Order",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Express — PATCH /api/v1/orders/:orderId/services/:serviceId\n// Verifies partial-update semantics, nullable clearing, full menu replacement, EP/BVA and decision table.\n\nconst parts = pm.request.url.path;\nconst orderIndex = parts.indexOf(\"orders\");\nconst orderId = String(parts[orderIndex + 1]);\nconst baseUrl = (pm.variables.get(\"ExpressBaseURL\") || \"\").replace(/\\/+$/, \"\");\nconst BIGINT_MAX = \"9223372036854775807\";\nconst INT_MAX = 2147483647;\nconst serviceId = String(pm.collectionVariables.get(\"serviceId\") || parts[parts.length - 1]);\n\nfunction sendApi(method, path, body, callback) {\n    const options = {\n        url: `${baseUrl}${path}`,\n        method,\n        header: { \"Content-Type\": \"application/json\" },\n    };\n    if (body !== undefined) {\n        options.body = { mode: \"raw\", raw: JSON.stringify(body) };\n    }\n    pm.sendRequest(options, callback);\n}\n\nfunction expectErrorProbe(name, method, path, body, expectedStatus, expectedCode) {\n    sendApi(method, path, body, (error, response) => {\n        pm.test(name, () => {\n            pm.expect(Boolean(error), \"pm.sendRequest error\").to.eql(false);\n            pm.expect(response, \"response exists\").to.exist;\n            if (!response) return;\n            pm.expect(response.code).to.eql(expectedStatus);\n            const payload = response.json();\n            pm.expect(payload.success).to.eql(false);\n            pm.expect(payload.error.code).to.eql(expectedCode);\n            pm.expect(payload.error.message).to.be.a(\"string\").and.not.empty;\n        });\n    });\n}\n\nfunction patchStep(label, body, assertResponse, next) {\n    sendApi(\"PATCH\", `/api/v1/orders/${encodeURIComponent(orderId)}/services/${encodeURIComponent(serviceId)}`, body, (error, response) => {\n        pm.test(label, () => {\n            pm.expect(Boolean(error)).to.eql(false);\n            pm.expect(response).to.exist;\n            if (!response) return;\n            pm.expect(response.code).to.eql(200);\n            const payload = response.json();\n            pm.expect(payload.success).to.eql(true);\n            pm.expect(payload.data.id).to.eql(serviceId);\n            assertResponse(payload.data);\n        });\n        if (response && response.code === 200 && !error && typeof next === \"function\") next();\n    });\n}\n\nlet patchBody = {};\ntry {\n    patchBody = JSON.parse(pm.request.body.raw || \"{}\");\n} catch (error) {\n    pm.test(\"PATCH request body is valid JSON\", () => {\n        pm.expect(error, \"invalid request JSON\").to.equal(null);\n    });\n}\n\nconst responseJson = pm.response.json();\nconst updated = pm.response.code === 200 && responseJson.success === true && responseJson.data;\n\npm.test(\"PATCH updates an existing service with HTTP 200\", () => {\n    pm.response.to.have.status(200);\n    pm.expect(responseJson.success).to.eql(true);\n    pm.expect(responseJson.data.id).to.eql(serviceId);\n    pm.expect(responseJson.data.order_id).to.eql(orderId);\n});\n\npm.test(\"PATCH applies only submitted fields\", () => {\n    const service = responseJson.data;\n    for (const field of Object.keys(patchBody)) {\n        if (field === \"unit_price\" || field === \"service_amount\") {\n            pm.expect(service[field] === null ? null : String(service[field]))\n                .to.eql(patchBody[field] === null ? null : String(patchBody[field]));\n        } else if (field === \"menu_items\") {\n            pm.expect(service.menu_items).to.be.an(\"array\");\n        } else {\n            pm.expect(service[field]).to.eql(patchBody[field]);\n        }\n    }\n\n    const snapshotRaw = pm.collectionVariables.get(\"createdServiceSnapshot\");\n    if (snapshotRaw) {\n        const before = JSON.parse(snapshotRaw);\n        const fields = [\n            \"service_date\", \"meal_period\", \"ready_time\", \"portion_count\",\n            \"serving_style\", \"package_name\", \"unit_price\", \"service_amount\", \"notes\",\n        ];\n        fields.forEach((field) => {\n            if (!Object.prototype.hasOwnProperty.call(patchBody, field)) {\n                pm.expect(service[field], `omitted field ${field} must be preserved`)\n                    .to.eql(before[field]);\n            }\n        });\n        if (!Object.prototype.hasOwnProperty.call(patchBody, \"menu_items\")) {\n            pm.expect(service.menu_items, \"omitted menu_items must be preserved\")\n                .to.deep.equal(before.menu_items);\n        }\n    }\n});\n\npm.test(\"PATCH response envelope and timing are valid\", () => {\n    pm.expect(responseJson.success).to.eql(true);\n    pm.expect(pm.response.responseTime).to.be.below(5000);\n    pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\");\n});\n\n// EP/BVA invalid inputs and decision-table rows. They must not mutate the target service.\nexpectErrorProbe(\n    \"EP: empty PATCH object is rejected\",\n    \"PATCH\",\n    `/api/v1/orders/${encodeURIComponent(orderId)}/services/${encodeURIComponent(serviceId)}`,\n    {},\n    400,\n    \"VALIDATION_ERROR\",\n);\n\nexpectErrorProbe(\n    \"BVA: portion_count 0 is rejected\",\n    \"PATCH\",\n    `/api/v1/orders/${encodeURIComponent(orderId)}/services/${encodeURIComponent(serviceId)}`,\n    { portion_count: 0 },\n    400,\n    \"VALIDATION_ERROR\",\n);\n\nexpectErrorProbe(\n    \"BVA: portion_count INTEGER_MAX + 1 is rejected\",\n    \"PATCH\",\n    `/api/v1/orders/${encodeURIComponent(orderId)}/services/${encodeURIComponent(serviceId)}`,\n    { portion_count: INT_MAX + 1 },\n    400,\n    \"VALIDATION_ERROR\",\n);\n\nexpectErrorProbe(\n    \"EP: invalid serviceId format is rejected\",\n    \"PATCH\",\n    `/api/v1/orders/${encodeURIComponent(orderId)}/services/0`,\n    { notes: \"invalid id probe\" },\n    400,\n    \"VALIDATION_ERROR\",\n);\n\nexpectErrorProbe(\n    \"Decision table: existing parent with missing child returns ORDER_SERVICE_NOT_FOUND\",\n    \"PATCH\",\n    `/api/v1/orders/${encodeURIComponent(orderId)}/services/${BIGINT_MAX}`,\n    { notes: \"missing child probe\" },\n    404,\n    \"ORDER_SERVICE_NOT_FOUND\",\n);\n\nexpectErrorProbe(\n    \"Decision table: missing parent returns ORDER_NOT_FOUND before child lookup\",\n    \"PATCH\",\n    `/api/v1/orders/${BIGINT_MAX}/services/${encodeURIComponent(serviceId)}`,\n    { notes: \"missing parent probe\" },\n    404,\n    \"ORDER_NOT_FOUND\",\n);\n\n// Stateful accepted BVA cases only run for the temporary service created by the POST item.\n// Running PATCH alone will not alter an arbitrary pre-existing service with boundary probes.\nconst snapshotRaw = pm.collectionVariables.get(\"createdServiceSnapshot\");\nlet createdSnapshot = null;\ntry {\n    createdSnapshot = snapshotRaw ? JSON.parse(snapshotRaw) : null;\n} catch (_) {\n    createdSnapshot = null;\n}\n\nif (updated && createdSnapshot && createdSnapshot.id === serviceId) {\n    patchStep(\n        \"BVA: portion_count lower accepted boundary 1\",\n        { portion_count: 1 },\n        (service) => pm.expect(service.portion_count).to.eql(1),\n        () => patchStep(\n            \"BVA: portion_count upper accepted boundary INTEGER_MAX\",\n            { portion_count: INT_MAX },\n            (service) => pm.expect(service.portion_count).to.eql(INT_MAX),\n            () => patchStep(\n                \"PATCH: explicit empty menu_items replaces and clears the menu\",\n                { menu_items: [] },\n                (service) => pm.expect(service.menu_items).to.deep.equal([]),\n                () => patchStep(\n                    \"PATCH: explicit null clears a nullable ready_time\",\n                    { ready_time: null },\n                    (service) => pm.expect(service.ready_time).to.eql(null),\n                    () => {},\n                ),\n            ),\n        ),\n    );\n}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n  \"portion_count\": 90,\r\n  \"service_amount\": 2800000,\r\n  \"notes\": \"Jumlah porsi ditambah\"\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{ExpressBaseURL}}/api/v1/orders/1/services/{{serviceId}}",
+                  "host": [
+                    "{{ExpressBaseURL}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "orders",
+                    "1",
+                    "services",
+                    "{{serviceId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete Order",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Express — DELETE /api/v1/orders/:orderId/services/:serviceId\n// Decision table: parent missing / child missing / both exist. Also verifies deletion is observable.\n\nconst parts = pm.request.url.path;\nconst orderIndex = parts.indexOf(\"orders\");\nconst orderId = String(parts[orderIndex + 1]);\nconst baseUrl = (pm.variables.get(\"ExpressBaseURL\") || \"\").replace(/\\/+$/, \"\");\nconst BIGINT_MAX = \"9223372036854775807\";\nconst serviceId = String(pm.collectionVariables.get(\"serviceId\") || parts[parts.length - 1]);\nconst resourcePath = `/api/v1/orders/${encodeURIComponent(orderId)}/services/${encodeURIComponent(serviceId)}`;\n\nfunction sendApi(method, path, body, callback) {\n    const options = {\n        url: `${baseUrl}${path}`,\n        method,\n        header: { \"Content-Type\": \"application/json\" },\n    };\n    if (body !== undefined) {\n        options.body = { mode: \"raw\", raw: JSON.stringify(body) };\n    }\n    pm.sendRequest(options, callback);\n}\n\nfunction expectErrorProbe(name, method, path, body, expectedStatus, expectedCode) {\n    sendApi(method, path, body, (error, response) => {\n        pm.test(name, () => {\n            pm.expect(Boolean(error), \"pm.sendRequest error\").to.eql(false);\n            pm.expect(response, \"response exists\").to.exist;\n            if (!response) return;\n            pm.expect(response.code).to.eql(expectedStatus);\n            const payload = response.json();\n            pm.expect(payload.success).to.eql(false);\n            pm.expect(payload.error.code).to.eql(expectedCode);\n            pm.expect(payload.error.message).to.be.a(\"string\").and.not.empty;\n        });\n    });\n}\n\nconst payload = pm.response.json();\n\npm.test(\"DELETE removes an existing service with HTTP 200\", () => {\n    pm.response.to.have.status(200);\n    pm.expect(payload.success).to.eql(true);\n    pm.expect(payload.data).to.deep.include({ id: serviceId, deleted: true });\n});\n\npm.test(\"DELETE response has JSON content type and completes within 5000 ms\", () => {\n    pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\");\n    pm.expect(pm.response.responseTime).to.be.below(5000);\n});\n\n// Decision table and equivalence partitions, all read-only except the already completed delete.\nexpectErrorProbe(\n    \"Decision table: deleting the same child twice returns ORDER_SERVICE_NOT_FOUND\",\n    \"DELETE\",\n    resourcePath,\n    undefined,\n    404,\n    \"ORDER_SERVICE_NOT_FOUND\",\n);\n\nexpectErrorProbe(\n    \"Decision table: missing parent returns ORDER_NOT_FOUND\",\n    \"DELETE\",\n    `/api/v1/orders/${BIGINT_MAX}/services/${encodeURIComponent(serviceId)}`,\n    undefined,\n    404,\n    \"ORDER_NOT_FOUND\",\n);\n\nexpectErrorProbe(\n    \"EP: zero orderId is rejected\",\n    \"DELETE\",\n    `/api/v1/orders/0/services/${encodeURIComponent(serviceId)}`,\n    undefined,\n    400,\n    \"VALIDATION_ERROR\",\n);\n\nexpectErrorProbe(\n    \"EP: zero serviceId is rejected\",\n    \"DELETE\",\n    `/api/v1/orders/${encodeURIComponent(orderId)}/services/0`,\n    undefined,\n    400,\n    \"VALIDATION_ERROR\",\n);\n\nsendApi(\"GET\", `/api/v1/orders/${encodeURIComponent(orderId)}/services`, undefined, (error, response) => {\n    pm.test(\"Deleted service no longer appears in the parent order collection\", () => {\n        pm.expect(Boolean(error)).to.eql(false);\n        pm.expect(response).to.exist;\n        if (!response) return;\n        pm.expect(response.code).to.eql(200);\n        const result = response.json();\n        pm.expect(result.success).to.eql(true);\n        pm.expect(result.data).to.be.an(\"array\");\n        pm.expect(result.data.some((service) => service.id === serviceId)).to.eql(false);\n    });\n});\n\n// Avoid reusing an ID deleted by this workflow on a subsequent Collection Runner iteration.\npm.collectionVariables.unset(\"serviceId\");\npm.collectionVariables.unset(\"createdServiceSnapshot\");\n"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{ExpressBaseURL}}/api/v1/orders/1/services/{{serviceId}}",
+                  "host": [
+                    "{{ExpressBaseURL}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "orders",
+                    "1",
+                    "services",
+                    "{{serviceId}}"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "HealthDB",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let body;\r\n\r\ntry {\r\n    body = pm.response.json();\r\n} catch {\r\n    body = null;\r\n}\r\n\r\npm.test(\"Health DB returns HTTP 200\", () => {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Content-Type is JSON\", () => {\r\n    pm.expect(pm.response.headers.get(\"Content-Type\"))\r\n        .to.include(\"application/json\");\r\n});\r\n\r\npm.test(\"Response time is below 3000 ms\", () => {\r\n    pm.expect(pm.response.responseTime).to.be.below(3000);\r\n});\r\n\r\npm.test(\"Response body is valid JSON object\", () => {\r\n    pm.expect(body).to.be.an(\"object\");\r\n});\r\n\r\npm.test(\"Response has success envelope\", () => {\r\n    pm.expect(body).to.have.all.keys(\"success\", \"data\");\r\n    pm.expect(body.success).to.eql(true);\r\n});\r\n\r\npm.test(\"Database connection status is OK\", () => {\r\n    pm.expect(body.data).to.have.all.keys(\"database\");\r\n    pm.expect(body.data.database).to.eql(\"ok\");\r\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{ExpressBaseURL}}/api/v1/health/db",
+              "host": [
+                "{{ExpressBaseURL}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health",
+                "db"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let body;\r\n\r\ntry {\r\n    body = pm.response.json();\r\n} catch {\r\n    body = null;\r\n}\r\n\r\npm.test(\"Health returns HTTP 200\", () => {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Content-Type is JSON\", () => {\r\n    pm.expect(pm.response.headers.get(\"Content-Type\"))\r\n        .to.include(\"application/json\");\r\n});\r\n\r\npm.test(\"Response time is below 3000 ms\", () => {\r\n    pm.expect(pm.response.responseTime).to.be.below(3000);\r\n});\r\n\r\npm.test(\"Response body is valid JSON object\", () => {\r\n    pm.expect(body).to.be.an(\"object\");\r\n});\r\n\r\npm.test(\"Response has success envelope\", () => {\r\n    pm.expect(body).to.have.all.keys(\"success\", \"data\");\r\n    pm.expect(body.success).to.eql(true);\r\n});\r\n\r\npm.test(\"Health status is OK\", () => {\r\n    pm.expect(body.data).to.have.all.keys(\"status\");\r\n    pm.expect(body.data.status).to.eql(\"ok\");\r\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{ExpressBaseURL}}/api/v1/health",
+              "host": [
+                "{{ExpressBaseURL}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "FastAPI",
+      "item": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "ExpressBaseURL",
+      "value": "http://localhost:4000"
+    }
+  ]
+}

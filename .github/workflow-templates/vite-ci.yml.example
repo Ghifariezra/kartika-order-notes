@@ -1,0 +1,101 @@
+# TEMPLATE ONLY — intentionally stored outside .github/workflows/.
+# Copy to .github/workflows/vite-ci.yml after completing the README checklist.
+# Add push/pull_request path filters only after package scripts are verified.
+
+name: Vite CI (template)
+
+on:
+  workflow_dispatch:
+    inputs:
+      enable_checks:
+        description: "Set true only after package manager and scripts are confirmed"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vite-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Vite quality checks
+    if: ${{ inputs.enable_checks }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vite
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          # Replace with the Node.js version actually supported by vite/.
+          node-version: "22"
+
+      - name: Install dependencies from the committed lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          corepack enable
+
+          if [[ -f pnpm-lock.yaml ]]; then
+            pnpm install --frozen-lockfile
+            echo "PACKAGE_MANAGER=pnpm" >> "$GITHUB_ENV"
+          elif [[ -f package-lock.json ]]; then
+            npm ci
+            echo "PACKAGE_MANAGER=npm" >> "$GITHUB_ENV"
+          elif [[ -f yarn.lock ]]; then
+            if [[ -f .yarnrc.yml ]]; then
+              yarn install --immutable
+            else
+              yarn install --frozen-lockfile
+            fi
+            echo "PACKAGE_MANAGER=yarn" >> "$GITHUB_ENV"
+          else
+            echo "No supported lockfile found. Commit pnpm-lock.yaml, package-lock.json, or yarn.lock."
+            exit 1
+          fi
+
+      - name: Verify required package scripts exist
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const required = ['lint', 'typecheck', 'test', 'build'];
+          const missing = required.filter((name) => !pkg.scripts?.[name]);
+          if (missing.length) {
+            console.error(`Missing package.json scripts: ${missing.join(', ')}`);
+            process.exit(1);
+          }
+          NODE
+
+      - name: Lint
+        run: ${{ env.PACKAGE_MANAGER }} run lint
+
+      - name: Type check
+        run: ${{ env.PACKAGE_MANAGER }} run typecheck
+
+      - name: Unit tests
+        run: ${{ env.PACKAGE_MANAGER }} run test
+
+      - name: Production build
+        run: ${{ env.PACKAGE_MANAGER }} run build
+
+  scaffold-notice:
+    name: Vite CI scaffold notice
+    if: ${{ !inputs.enable_checks }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain scaffold state
+        run: |
+          echo "Vite CI template is not enabled yet."
+          echo "Set enable_checks=true only after confirming Node.js, lockfile, and package scripts."
+          echo "This notice is not a quality/test result."

@@ -1,0 +1,138 @@
+{
+    "description": "Dataset kecil dengan hasil rekap bulanan yang dihitung manual",
+    "assumptions": [
+        "Pesanan masuk ke bulan dari tanggal jadwal makan TERAWAL miliknya",
+        "total nominal = jumlah total_amount pesanan; total_amount NULL dihitung 0",
+        "Bulan tanpa pesanan tidak muncul di hasil query; API harus menampilkannya sebagai 0"
+    ],
+    "orders": [
+        {
+            "key": "r1",
+            "order": {
+                "event_label": null,
+                "source_channel": null,
+                "delivery_address": "Jl. Rekap No. 1",
+                "total_amount": 3500000,
+                "notes": null,
+                "services": [
+                    {
+                        "service_date": "2026-10-05",
+                        "meal_period": "siang",
+                        "ready_time": null,
+                        "portion_count": 100,
+                        "serving_style": null,
+                        "package_name": null,
+                        "unit_price": 35000,
+                        "service_amount": 3500000,
+                        "notes": null,
+                        "menu_items": []
+                    }
+                ]
+            }
+        },
+        {
+            "key": "r2",
+            "order": {
+                "event_label": null,
+                "source_channel": null,
+                "delivery_address": "Jl. Rekap No. 2",
+                "total_amount": 1680000,
+                "notes": null,
+                "services": [
+                    {
+                        "service_date": "2026-10-12",
+                        "meal_period": "pagi",
+                        "ready_time": null,
+                        "portion_count": 40,
+                        "serving_style": null,
+                        "package_name": null,
+                        "unit_price": 17000,
+                        "service_amount": 680000,
+                        "notes": null,
+                        "menu_items": []
+                    },
+                    {
+                        "service_date": "2026-10-12",
+                        "meal_period": "siang",
+                        "ready_time": null,
+                        "portion_count": 40,
+                        "serving_style": null,
+                        "package_name": null,
+                        "unit_price": 25000,
+                        "service_amount": 1000000,
+                        "notes": null,
+                        "menu_items": []
+                    }
+                ]
+            }
+        },
+        {
+            "key": "r3",
+            "order": {
+                "event_label": null,
+                "source_channel": null,
+                "delivery_address": "Jl. Rekap No. 3",
+                "total_amount": 2275000,
+                "notes": null,
+                "services": [
+                    {
+                        "service_date": "2026-11-03",
+                        "meal_period": "malam",
+                        "ready_time": null,
+                        "portion_count": 65,
+                        "serving_style": null,
+                        "package_name": null,
+                        "unit_price": 35000,
+                        "service_amount": 2275000,
+                        "notes": null,
+                        "menu_items": []
+                    }
+                ]
+            }
+        },
+        {
+            "key": "r4",
+            "order": {
+                "event_label": null,
+                "source_channel": null,
+                "delivery_address": "Jl. Rekap No. 4",
+                "total_amount": null,
+                "notes": null,
+                "services": [
+                    {
+                        "service_date": "2026-11-20",
+                        "meal_period": "siang",
+                        "ready_time": null,
+                        "portion_count": 30,
+                        "serving_style": null,
+                        "package_name": null,
+                        "unit_price": null,
+                        "service_amount": null,
+                        "notes": null,
+                        "menu_items": []
+                    }
+                ]
+            }
+        }
+    ],
+    "expected": [
+        {
+            "month": "2026-10",
+            "orders": 2,
+            "portions": 180,
+            "nominal": 5180000
+        },
+        {
+            "month": "2026-11",
+            "orders": 2,
+            "portions": 95,
+            "nominal": 2275000
+        }
+    ],
+    "expected_empty_month": {
+        "month": "2026-12",
+        "orders": 0,
+        "portions": 0,
+        "nominal": 0
+    }
+}

@@ -1,0 +1,150 @@
+name: Express CI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "express/**"
+      - ".github/workflows/express-ci.yml"
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: express-ci-${{ github.workflow }}-${{ github.ref }}
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  quality:
+    name: Express quality checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: express
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: express/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Biome lint
+        run: pnpm run lint
+
+      - name: TypeScript typecheck
+        run: pnpm run typecheck
+
+  integration-tests:
+    name: Express tests (Neon test branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: express-test
+    needs:
+        - quality
+
+    concurrency:
+        group: express-neon-test-db
+        queue: max
+        cancel-in-progress: false
+
+    # Keep Neon database credentials out of pull-request runs.
+    # Run DB integration tests only on pushes to main
+    # or manual dispatches targeting main.
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
+
+    defaults:
+      run:
+        working-directory: express
+
+    env:
+      NODE_ENV: test
+      USER_NEON: ${{ secrets.EXPRESS_TEST_USER_NEON }}
+      PASS_NEON: ${{ secrets.EXPRESS_TEST_PASS_NEON }}
+      POLLER_NEON: ${{ secrets.EXPRESS_TEST_POLLER_NEON }}
+      DB_NEON: ${{ secrets.EXPRESS_TEST_DB_NEON }}
+
+      EXPECTED_NEON_HOST: ${{ vars.EXPRESS_TEST_NEON_HOST }}
+      EXPECTED_NEON_DB: ${{ vars.EXPRESS_TEST_NEON_DB }}
+
+      SSL_NEON: verify-full
+      CHANNEL_NEON: require
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: express/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate isolated test database secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for variable in USER_NEON PASS_NEON POLLER_NEON DB_NEON EXPECTED_NEON_HOST EXPECTED_NEON_DB; do
+            if [[ -z "${!variable:-}" ]]; then
+              echo "::error::Missing required database configuration: ${variable}"
+              exit 1
+            fi
+          done
+
+          if [[ "${POLLER_NEON}" != *"-pooler"* ]]; then
+            echo "::error::Expected a pooled Neon hostname."
+            exit 1
+          fi
+
+          actual_host="${POLLER_NEON/-pooler/}"
+
+          if [[ "${actual_host}" != "${EXPECTED_NEON_HOST}" || "${DB_NEON}" != "${EXPECTED_NEON_DB}" ]]; then
+            echo "::error::Database target does not match the configured Neon test branch."
+            exit 1
+          fi
+
+      # mochaGlobalSetup runs runMigrations(env.DIRECT_URL) before the suite.
+      # Do not run `pnpm run db:migrate` separately here.
+      - name: Run unit, HTTP, and PostgreSQL integration tests
+        run: pnpm run test:report
+
+      - name: Upload Mochawesome report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: express-mochawesome-report-${{ github.run_id }}
+          path: express/reports/mocha
+          if-no-files-found: warn
+          retention-days: 14

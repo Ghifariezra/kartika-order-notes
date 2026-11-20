@@ -1,0 +1,29 @@
+export interface ErrorDetail {
+    field?: string;
+    message: string;
+}
+
+export class HttpError extends Error {
+    constructor(
+        public readonly statusCode: number,
+        public readonly code: string,
+        message: string,
+        public readonly details: ErrorDetail[] = [],
+    ) {
+        super(message);
+        this.name = new.target.name;
+        Object.setPrototypeOf(this, new.target.prototype);
+    }
+}
+
+export class ValidationError extends HttpError {
+    constructor(details: ErrorDetail[]) {
+        super(400, "VALIDATION_ERROR", "Data request tidak valid", details);
+    }
+}
+
+export class NotFoundError extends HttpError {
+    constructor(code: string, message: string) {
+        super(404, code, message);
+    }
+}

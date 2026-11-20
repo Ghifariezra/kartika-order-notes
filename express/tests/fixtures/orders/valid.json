@@ -1,0 +1,249 @@
+[
+    {
+        "key": "nasi-kotak-siang-sederhana",
+        "description": "Satu jadwal makan, nasi kotak, tiga item menu tanpa quantity khusus",
+        "order": {
+            "event_label": "Rapat Kantor",
+            "source_channel": "whatsapp",
+            "delivery_address": "Jl. Dummy No. 10, Jakarta Selatan",
+            "total_amount": 2500000,
+            "notes": null,
+            "services": [
+                {
+                    "service_date": "2026-12-01",
+                    "meal_period": "siang",
+                    "ready_time": "11:30",
+                    "portion_count": 50,
+                    "serving_style": "nasi_kotak",
+                    "package_name": "Paket A",
+                    "unit_price": 50000,
+                    "service_amount": 2500000,
+                    "notes": null,
+                    "menu_items": [
+                        {
+                            "item_name": "Nasi Putih",
+                            "quantity": null,
+                            "quantity_unit": null,
+                            "sort_order": 1,
+                            "notes": null
+                        },
+                        {
+                            "item_name": "Ayam Goreng",
+                            "quantity": null,
+                            "quantity_unit": null,
+                            "sort_order": 2,
+                            "notes": null
+                        },
+                        {
+                            "item_name": "Sambal",
+                            "quantity": null,
+                            "quantity_unit": null,
+                            "sort_order": 3,
+                            "notes": "Pedas sedang"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "key": "prasmanan-dua-hari",
+        "description": "Dua tanggal berbeda, prasmanan, ada item dengan quantity sendiri",
+        "order": {
+            "event_label": "Acara Keluarga",
+            "source_channel": "langsung",
+            "delivery_address": "Jl. Contoh Raya No. 5, Jakarta Timur",
+            "total_amount": 6700000,
+            "notes": "Pelanggan minta peralatan prasmanan disediakan",
+            "services": [
+                {
+                    "service_date": "2026-12-05",
+                    "meal_period": "siang",
+                    "ready_time": null,
+                    "portion_count": 100,
+                    "serving_style": "prasmanan",
+                    "package_name": "Paket D",
+                    "unit_price": 35000,
+                    "service_amount": 3500000,
+                    "notes": null,
+                    "menu_items": [
+                        {
+                            "item_name": "Nasi Putih",
+                            "quantity": null,
+                            "quantity_unit": null,
+                            "sort_order": 1,
+                            "notes": null
+                        },
+                        {
+                            "item_name": "Rendang",
+                            "quantity": null,
+                            "quantity_unit": null,
+                            "sort_order": 2,
+                            "notes": null
+                        },
+                        {
+                            "item_name": "Es Dawet",
+                            "quantity": 40,
+                            "quantity_unit": "porsi",
+                            "sort_order": 3,
+                            "notes": null
+                        }
+                    ]
+                },
+                {
+                    "service_date": "2026-12-06",
+                    "meal_period": "malam",
+                    "ready_time": "18:00",
+                    "portion_count": 80,
+                    "serving_style": "prasmanan",
+                    "package_name": null,
+                    "unit_price": 40000,
+                    "service_amount": 3200000,
+                    "notes": "Menu custom",
+                    "menu_items": [
+                        {
+                            "item_name": "Nasi Kuning",
+                            "quantity": null,
+                            "quantity_unit": null,
+                            "sort_order": 1,
+                            "notes": null
+                        },
+                        {
+                            "item_name": "Ayam Bakar",
+                            "quantity": null,
+                            "quantity_unit": null,
+                            "sort_order": 2,
+                            "notes": null
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "key": "minimal-field-null",
+        "description": "Hanya kolom wajib terisi; semua kolom opsional NULL dan tanpa menu",
+        "order": {
+            "event_label": null,
+            "source_channel": null,
+            "delivery_address": "Jl. Minimal No. 1",
+            "total_amount": null,
+            "notes": null,
+            "services": [
+                {
+                    "service_date": "2026-12-10",
+                    "meal_period": "pagi",
+                    "ready_time": null,
+                    "portion_count": 20,
+                    "serving_style": null,
+                    "package_name": null,
+                    "unit_price": null,
+                    "service_amount": null,
+                    "notes": null,
+                    "menu_items": []
+                }
+            ]
+        }
+    },
+    {
+        "key": "tiga-waktu-makan-satu-hari",
+        "description": "Pagi, siang, dan malam pada tanggal yang sama",
+        "order": {
+            "event_label": "Seminar Sehari",
+            "source_channel": "tiktok",
+            "delivery_address": "Gedung Serbaguna Dummy, Jl. Seminar No. 3, Jakarta Pusat",
+            "total_amount": 2400000,
+            "notes": null,
+            "services": [
+                {
+                    "service_date": "2026-12-15",
+                    "meal_period": "pagi",
+                    "ready_time": "07:00",
+                    "portion_count": 30,
+                    "serving_style": "nasi_kotak",
+                    "package_name": "Paket Sarapan",
+                    "unit_price": 15000,
+                    "service_amount": 450000,
+                    "notes": null,
+                    "menu_items": [
+                        {
+                            "item_name": "Nasi Uduk",
+                            "quantity": null,
+                            "quantity_unit": null,
+                            "sort_order": 1,
+                            "notes": null
+                        },
+                        {
+                            "item_name": "Telur Balado",
+                            "quantity": null,
+                            "quantity_unit": null,
+                            "sort_order": 2,
+                            "notes": null
+                        }
+                    ]
+                },
+                {
+                    "service_date": "2026-12-15",
+                    "meal_period": "siang",
+                    "ready_time": "12:00",
+                    "portion_count": 30,
+                    "serving_style": "lainnya",
+                    "package_name": null,
+                    "unit_price": 30000,
+                    "service_amount": 900000,
+                    "notes": null,
+                    "menu_items": [
+                        {
+                            "item_name": "Nasi Putih",
+                            "quantity": null,
+                            "quantity_unit": null,
+                            "sort_order": 1,
+                            "notes": null
+                        },
+                        {
+                            "item_name": "Soto Ayam",
+                            "quantity": null,
+                            "quantity_unit": null,
+                            "sort_order": 2,
+                            "notes": null
+                        }
+                    ]
+                },
+                {
+                    "service_date": "2026-12-15",
+                    "meal_period": "malam",
+                    "ready_time": "19:00",
+                    "portion_count": 30,
+                    "serving_style": "prasmanan",
+                    "package_name": "Paket E",
+                    "unit_price": 35000,
+                    "service_amount": 1050000,
+                    "notes": null,
+                    "menu_items": [
+                        {
+                            "item_name": "Nasi Putih",
+                            "quantity": null,
+                            "quantity_unit": null,
+                            "sort_order": 1,
+                            "notes": null
+                        },
+                        {
+                            "item_name": "Gurame Goreng",
+                            "quantity": 5,
+                            "quantity_unit": "ekor",
+                            "sort_order": 2,
+                            "notes": null
+                        },
+                        {
+                            "item_name": "Es Buah",
+                            "quantity": 30,
+                            "quantity_unit": "porsi",
+                            "sort_order": 3,
+                            "notes": null
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+]
