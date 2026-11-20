@@ -4,7 +4,36 @@ import pg from "pg";
 
 const MIGRATIONS_DIR = path.resolve(import.meta.dirname, "../../db/migrations");
 
+interface MigrationFile {
+    name: string; // nama file saja, dipakai sebagai kunci di schema_migrations
+    fullPath: string;
+}
+
+// db/migrations dikelompokkan per subfolder (init/, cleanup/, create/, views/).
+// Urutan eksekusi ditentukan awalan nomor pada NAMA FILE, bukan nama folder.
+async function listMigrationFiles(): Promise<MigrationFile[]> {
+    const entries = await fs.readdir(MIGRATIONS_DIR, { recursive: true });
+    const files = entries
+        .filter((entry) => entry.endsWith(".sql"))
+        .map((entry) => ({
+            name: path.basename(entry),
+            fullPath: path.join(MIGRATIONS_DIR, entry),
+        }))
+        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
+    if (files.length === 0) throw new Error(`Tidak ada file .sql di ${MIGRATIONS_DIR}`);
+
+    const seen = new Set<string>();
+    for (const { name } of files) {
+        if (seen.has(name)) throw new Error(`Nama file migrasi duplikat antar-folder: ${name}`);
+        seen.add(name);
+    }
+    return files;
+}
+
 export async function runMigrations(connectionString: string): Promise<string[]> {
+    const files = await listMigrationFiles();
+
     const client = new pg.Client({ connectionString });
     await client.connect();
     const applied: string[] = [];
@@ -18,23 +47,22 @@ export async function runMigrations(connectionString: string): Promise<string[]>
                 (r) => r.name,
             ),
         );
-        const files = (await fs.readdir(MIGRATIONS_DIR)).filter((f) => f.endsWith(".sql")).sort();
 
-        for (const file of files) {
-            if (done.has(file)) continue;
+        for (const { name, fullPath } of files) {
+            if (done.has(name)) continue;
 
-            const sql = await fs.readFile(path.join(MIGRATIONS_DIR, file), "utf8");
-            if (!sql.replace(/--.*$/gm, "").trim()) throw new Error(`Migrasi ${file} kosong`);
+            const sql = await fs.readFile(fullPath, "utf8");
+            if (!sql.replace(/--.*$/gm, "").trim()) throw new Error(`Migrasi ${name} kosong`);
 
             try {
                 await client.query("BEGIN");
                 await client.query(sql);
-                await client.query("INSERT INTO schema_migrations (name) VALUES ($1)", [file]);
+                await client.query("INSERT INTO schema_migrations (name) VALUES ($1)", [name]);
                 await client.query("COMMIT");
-                applied.push(file);
+                applied.push(name);
             } catch (err) {
                 await client.query("ROLLBACK");
-                throw new Error(`Migrasi ${file} gagal: ${(err as Error).message}`);
+                throw new Error(`Migrasi ${name} gagal: ${(err as Error).message}`);
             }
         }
     } finally {

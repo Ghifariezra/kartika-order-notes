@@ -1,0 +1,196 @@
+{
+    "description": "Payload salah = salinan order valid (from) + perubahan (set/unset). Dipakai uji validasi API.",
+    "cases": [
+        {
+            "key": "address-missing",
+            "description": "delivery_address tidak dikirim",
+            "from": "nasi-kotak-siang-sederhana",
+            "set": {},
+            "unset": ["delivery_address"],
+            "expect": {
+                "status": 400,
+                "field": "delivery_address"
+            }
+        },
+        {
+            "key": "address-blank",
+            "description": "delivery_address hanya spasi",
+            "from": "nasi-kotak-siang-sederhana",
+            "set": {
+                "delivery_address": "   "
+            },
+            "unset": [],
+            "expect": {
+                "status": 400,
+                "field": "delivery_address"
+            }
+        },
+        {
+            "key": "source-channel-unknown",
+            "description": "source_channel di luar daftar",
+            "from": "nasi-kotak-siang-sederhana",
+            "set": {
+                "source_channel": "telepon"
+            },
+            "unset": [],
+            "expect": {
+                "status": 400,
+                "field": "source_channel"
+            }
+        },
+        {
+            "key": "total-negative",
+            "description": "total_amount negatif",
+            "from": "nasi-kotak-siang-sederhana",
+            "set": {
+                "total_amount": -1
+            },
+            "unset": [],
+            "expect": {
+                "status": 400,
+                "field": "total_amount"
+            }
+        },
+        {
+            "key": "total-decimal",
+            "description": "total_amount bukan integer",
+            "from": "nasi-kotak-siang-sederhana",
+            "set": {
+                "total_amount": 1500.5
+            },
+            "unset": [],
+            "expect": {
+                "status": 400,
+                "field": "total_amount"
+            }
+        },
+        {
+            "key": "services-empty",
+            "description": "tidak ada jadwal makan",
+            "from": "nasi-kotak-siang-sederhana",
+            "set": {
+                "services": []
+            },
+            "unset": [],
+            "expect": {
+                "status": 400,
+                "field": "services"
+            }
+        },
+        {
+            "key": "service-date-impossible",
+            "description": "tanggal tidak ada di kalender",
+            "from": "nasi-kotak-siang-sederhana",
+            "set": {
+                "services[0].service_date": "2026-02-30"
+            },
+            "unset": [],
+            "expect": {
+                "status": 400,
+                "field": "services[0].service_date"
+            }
+        },
+        {
+            "key": "meal-period-unknown",
+            "description": "meal_period di luar pagi/siang/malam",
+            "from": "nasi-kotak-siang-sederhana",
+            "set": {
+                "services[0].meal_period": "subuh"
+            },
+            "unset": [],
+            "expect": {
+                "status": 400,
+                "field": "services[0].meal_period"
+            }
+        },
+        {
+            "key": "meal-period-missing",
+            "description": "meal_period tidak dikirim",
+            "from": "nasi-kotak-siang-sederhana",
+            "set": {},
+            "unset": ["services[0].meal_period"],
+            "expect": {
+                "status": 400,
+                "field": "services[0].meal_period"
+            }
+        },
+        {
+            "key": "portion-zero",
+            "description": "portion_count 0",
+            "from": "nasi-kotak-siang-sederhana",
+            "set": {
+                "services[0].portion_count": 0
+            },
+            "unset": [],
+            "expect": {
+                "status": 400,
+                "field": "services[0].portion_count"
+            }
+        },
+        {
+            "key": "serving-style-unknown",
+            "description": "serving_style tidak dikenal",
+            "from": "prasmanan-dua-hari",
+            "set": {
+                "services[0].serving_style": "buffet"
+            },
+            "unset": [],
+            "expect": {
+                "status": 400,
+                "field": "services[0].serving_style"
+            }
+        },
+        {
+            "key": "unit-price-negative",
+            "description": "unit_price negatif",
+            "from": "prasmanan-dua-hari",
+            "set": {
+                "services[1].unit_price": -1
+            },
+            "unset": [],
+            "expect": {
+                "status": 400,
+                "field": "services[1].unit_price"
+            }
+        },
+        {
+            "key": "ready-time-invalid",
+            "description": "ready_time jam 25",
+            "from": "prasmanan-dua-hari",
+            "set": {
+                "services[1].ready_time": "25:00"
+            },
+            "unset": [],
+            "expect": {
+                "status": 400,
+                "field": "services[1].ready_time"
+            }
+        },
+        {
+            "key": "menu-item-name-blank",
+            "description": "item_name hanya spasi",
+            "from": "nasi-kotak-siang-sederhana",
+            "set": {
+                "services[0].menu_items[0].item_name": "  "
+            },
+            "unset": [],
+            "expect": {
+                "status": 400,
+                "field": "services[0].menu_items[0].item_name"
+            }
+        },
+        {
+            "key": "menu-item-quantity-zero",
+            "description": "quantity item 0",
+            "from": "prasmanan-dua-hari",
+            "set": {
+                "services[0].menu_items[2].quantity": 0
+            },
+            "unset": [],
+            "expect": {
+                "status": 400,
+                "field": "services[0].menu_items[2].quantity"
+            }
+        }
+    ]
+}
