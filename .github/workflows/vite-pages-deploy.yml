@@ -12,9 +12,6 @@ on:
   pull_request:
     branches:
       - main
-    paths:
-      - "vite/**"
-      - ".github/workflows/vite-pages-deploy.yml"
 
   workflow_dispatch:
 
