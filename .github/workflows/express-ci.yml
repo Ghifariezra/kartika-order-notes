@@ -1,4 +1,4 @@
-name: Express CI
+name: Express CI/CD
 
 on:
   push:
@@ -39,12 +39,12 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 10
+          version: 11.20.0
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "22.23.5"
           cache: pnpm
           cache-dependency-path: express/pnpm-lock.yaml
 
@@ -57,22 +57,22 @@ jobs:
       - name: TypeScript typecheck
         run: pnpm run typecheck
 
+      - name: Production build
+        run: pnpm run build
+
   integration-tests:
     name: Express tests (Neon test branch)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: express-test
     needs:
-        - quality
+      - quality
 
     concurrency:
-        group: express-neon-test-db
-        queue: max
-        cancel-in-progress: false
+      group: express-neon-test-db
+      queue: max
+      cancel-in-progress: false
 
-    # Keep Neon database credentials out of pull-request runs.
-    # Run DB integration tests only on pushes to main
-    # or manual dispatches targeting main.
     if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
 
     defaults:
@@ -99,12 +99,12 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 10
+          version: 11.20.0
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "22.23.5"
           cache: pnpm
           cache-dependency-path: express/pnpm-lock.yaml
 
@@ -136,7 +136,7 @@ jobs:
           fi
 
       # mochaGlobalSetup runs runMigrations(env.DIRECT_URL) before the suite.
-      # Do not run `pnpm run db:migrate` separately here.
+      # Do not run pnpm run db:migrate separately in this job.
       - name: Run unit, HTTP, and PostgreSQL integration tests
         run: pnpm run test:report
 
@@ -148,3 +148,109 @@ jobs:
           path: express/reports/mocha
           if-no-files-found: warn
           retention-days: 14
+
+  production-migrations:
+    name: Apply production database migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: express-production
+    needs:
+      - quality
+      - integration-tests
+
+    concurrency:
+      group: express-neon-production-db
+      queue: max
+      cancel-in-progress: false
+
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
+
+    defaults:
+      run:
+        working-directory: express
+
+    env:
+      NODE_ENV: production
+      USER_NEON: ${{ secrets.EXPRESS_PROD_USER_NEON }}
+      PASS_NEON: ${{ secrets.EXPRESS_PROD_PASS_NEON }}
+      POLLER_NEON: ${{ secrets.EXPRESS_PROD_POLLER_NEON }}
+      DB_NEON: ${{ secrets.EXPRESS_PROD_DB_NEON }}
+
+      EXPECTED_NEON_HOST: ${{ vars.EXPRESS_PROD_NEON_HOST }}
+      EXPECTED_NEON_DB: ${{ vars.EXPRESS_PROD_NEON_DB }}
+
+      SSL_NEON: verify-full
+      CHANNEL_NEON: require
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11.20.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22.23.5"
+          cache: pnpm
+          cache-dependency-path: express/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prod=false
+
+      - name: Validate production database secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for variable in USER_NEON PASS_NEON POLLER_NEON DB_NEON EXPECTED_NEON_HOST EXPECTED_NEON_DB; do
+            if [[ -z "${!variable:-}" ]]; then
+              echo "::error::Missing required production database configuration: ${variable}"
+              exit 1
+            fi
+          done
+
+          if [[ "${POLLER_NEON}" != *"-pooler"* ]]; then
+            echo "::error::Expected a pooled Neon hostname."
+            exit 1
+          fi
+
+          actual_host="${POLLER_NEON/-pooler/}"
+
+          if [[ "${actual_host}" != "${EXPECTED_NEON_HOST}" || "${DB_NEON}" != "${EXPECTED_NEON_DB}" ]]; then
+            echo "::error::Database target does not match the configured Neon production branch."
+            exit 1
+          fi
+
+      - name: Apply production migrations
+        run: pnpm run db:migrate
+
+  deploy-render:
+    name: Deploy Express to Render
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs:
+      - quality
+      - integration-tests
+      - production-migrations
+
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
+
+    permissions:
+      contents: read
+      deployments: write
+
+    steps:
+      - name: Trigger Render deployment
+        uses: JorgeLNJunior/render-deploy@v1.5.0
+        with:
+          service_id: ${{ secrets.RENDER_SERVICE_ID }}
+          api_key: ${{ secrets.RENDER_API_KEY }}
+          ref: ${{ github.sha }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          wait_deploy: true
+          github_deployment: true
+          deployment_environment: production
