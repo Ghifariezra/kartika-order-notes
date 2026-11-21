@@ -2,11 +2,11 @@
     "name": "express",
     "version": "1.0.0",
     "description": "",
-    "main": "index.js",
+    "main": "dist/index.js",
     "scripts": {
         "test": "cross-env NODE_ENV=test mocha",
         "dev": "tsx watch src/index.ts",
-        "start": "tsx src/index.ts",
+        "start": "node dist/index.js",
         "typecheck": "tsc",
         "db:migrate": "tsx scripts/migrate.ts",
         "lint": "biome check .",
@@ -15,7 +15,8 @@
         "verify": "pnpm run lint:fix && pnpm run typecheck && pnpm run db:migrate && pnpm test",
         "ci": "biome ci . && pnpm run typecheck && pnpm run test:report",
         "test:report": "cross-env NODE_ENV=test mocha --reporter mochawesome --reporter-options reportDir=reports/mocha,reportFilename=index,reportTitle=Masakan_Kartika_API,charts=true,inlineAssets=true",
-        "test:coverage": "cross-env NODE_ENV=test c8 mocha --no-parallel"
+        "test:coverage": "cross-env NODE_ENV=test c8 mocha --no-parallel",
+        "build": "tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json"
     },
     "keywords": [],
     "author": "",
@@ -45,7 +46,12 @@
         "mocha": "^12.0.3",
         "mochawesome": "^8.1.1",
         "supertest": "^7.3.2",
+        "tsc-alias": "1.9.10",
         "tsx": "^4.23.15",
         "typescript": "^7.0.2"
+    },
+    "packageManager": "pnpm@11.20.0",
+    "engines": {
+        "node": "22.23.5"
     }
 }

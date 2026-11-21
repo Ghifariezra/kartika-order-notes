@@ -2,8 +2,8 @@ import { app } from "@/app.js";
 import { env } from "@/configs/env.config.js";
 import { closePool } from "@/configs/neon.config.js";
 
-const server = app.listen(env.PORT, () => {
-    console.log(`API running at http://localhost:${env.PORT}`);
+const server = app.listen(env.PORT, "0.0.0.0", () => {
+    console.log(`API running on port ${env.PORT}`);
 });
 
 const shutdown = () =>
