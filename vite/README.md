@@ -1,75 +1,49 @@
-# React + TypeScript + Vite
+﻿# Kartika Order Notes — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Frontend application built with React, TypeScript, and Vite.
 
-Currently, two official plugins are available:
+## Requirements
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Node.js 22
+- pnpm 11.20.0
 
-## React Compiler
+## Getting Started
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Install dependencies using `pnpm install --frozen-lockfile`.
 
-## Expanding the ESLint configuration
+Start the development server using `pnpm dev`.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Available Scripts
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+| Command             | Description                                 |
+| ------------------- | ------------------------------------------- |
+| `pnpm dev`          | Start development server                    |
+| `pnpm build`        | Type-check and build production application |
+| `pnpm preview`      | Preview production build                    |
+| `pnpm check`        | Run Biome checks                            |
+| `pnpm check:write`  | Apply Biome automatic fixes                 |
+| `pnpm lint`         | Run Biome lint                              |
+| `pnpm lint:fix`     | Apply Biome lint fixes                      |
+| `pnpm format`       | Format source files                         |
+| `pnpm format:check` | Check formatting without modifying files    |
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## Code Quality
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+This project uses [Biome](https://biomejs.dev/) for linting and formatting.
 
-```
+Run checks using:
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+- `pnpm check`
+- `pnpm format:check`
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Apply automatic fixes using `pnpm check:write`.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Production Build
 
-```
+Run `pnpm build` to type-check and generate the production application.
+
+The production output is generated in the `dist/` directory.
+
+## Deployment
+
+The frontend is configured for GitHub Pages deployment through GitHub Actions.

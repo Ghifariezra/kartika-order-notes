@@ -1,0 +1,78 @@
+{
+    "description": "Kasus uji preprocessing. Format placeholder [NAMA] dan [TELEPON] adalah usulan, ubah bila tim memutuskan lain",
+    "masking": [
+        {
+            "id": "p01",
+            "input": "Halo mas, saya Budi Santoso, hp 0812-0000-0001. Pesan nasi kotak 20 ya",
+            "expected": "Halo mas, saya [NAMA], hp [TELEPON]. Pesan nasi kotak 20 ya"
+        },
+        {
+            "id": "p02",
+            "input": "WA saya +62 812 0000 0002 ya bu",
+            "expected": "WA saya [TELEPON] ya bu"
+        },
+        {
+            "id": "p03",
+            "input": "Bu Rina: mas jadi ya untuk hari Sabtu",
+            "expected": "[NAMA]: mas jadi ya untuk hari Sabtu",
+            "note": "Gelar (Bu/Pak) ikut disamarkan: usulan"
+        },
+        {
+            "id": "p04",
+            "input": "Pesan 30 box, tidak ada data pribadi",
+            "expected": "Pesan 30 box, tidak ada data pribadi",
+            "note": "Tidak boleh mengubah teks tanpa data pribadi; jumlah 30 bukan nomor telepon"
+        }
+    ],
+    "date_normalization": [
+        {
+            "input": "5 Des",
+            "reference_date": "2026-12-01",
+            "expected": "2026-12-05"
+        },
+        {
+            "input": "5/12",
+            "reference_date": "2026-12-01",
+            "expected": "2026-12-05",
+            "note": "format hari/bulan"
+        },
+        {
+            "input": "5 desember 2026",
+            "reference_date": "2026-12-01",
+            "expected": "2026-12-05"
+        },
+        {
+            "input": "besok",
+            "reference_date": "2026-12-03",
+            "expected": "2026-12-04"
+        },
+        {
+            "input": "lusa",
+            "reference_date": "2026-12-03",
+            "expected": "2026-12-05"
+        }
+    ],
+    "time_normalization": [
+        {
+            "input": "06.30",
+            "expected": "06:30"
+        },
+        {
+            "input": "jam 11",
+            "expected": "11:00"
+        },
+        {
+            "input": "11an",
+            "expected": "11:00",
+            "note": "perkiraan dibulatkan ke jam penuh: usulan"
+        },
+        {
+            "input": "jam 3 sore",
+            "expected": "15:00"
+        },
+        {
+            "input": "18.00 WIB",
+            "expected": "18:00"
+        }
+    ]
+}

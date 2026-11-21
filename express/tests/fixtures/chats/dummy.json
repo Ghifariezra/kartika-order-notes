@@ -1,0 +1,859 @@
+{
+    "meta": {
+        "origin": "dummy",
+        "how_made": "Draft ditulis dengan bantuan AI (Claude) berdasarkan deskripsi pola umum penulisan chat di dokumen use case (urutan acak, singkatan, typo, info tersebar, menu custom). Tidak menyalin chat asli.",
+        "limitations": [
+            "Belum direview Pak Gerry atau anggota tim; gaya tulisan mungkin lebih rapi dari chat asli",
+            "Hanya 13 kasus: untuk uji fungsi dan putaran evaluasi pengembangan, bukan untuk klaim akurasi",
+            "Aturan pelabelan yang bertanda ATURAN PERLU DISEPAKATI harus diputuskan tim lebih dulu",
+            "Semua nama, alamat, dan instansi fiktif"
+        ],
+        "outcomes": {
+            "parsed": "ada pesanan terstruktur di 'expected'",
+            "needs_clarification": "teks terlalu kurang; expected null (usulan)",
+            "empty_input": "teks kosong; expected null (usulan)"
+        },
+        "null_semantics": "NULL di expected = memang tidak disebut di chat. Jika juga ada di uncertain_fields, model harus menandainya tidak pasti, bukan menebak."
+    },
+    "cases": [
+        {
+            "id": "d01_prasmanan_lengkap",
+            "tags": ["baseline"],
+            "reference_date": "2026-12-01",
+            "text": "Assalamualaikum mas, mau pesan prasmanan untuk 50 orang hari Sabtu 12 Desember 2026, makan siang, jam 12 sudah ready ya. Menunya nasi putih, soto ayam, perkedel, kerupuk, sambal. Lokasi di Aula SMP Contoh, Jl. Melati No. 12. Total 1.750.000 ya mas",
+            "outcome": "parsed",
+            "uncertain_fields": [],
+            "expected": {
+                "event_label": null,
+                "source_channel": null,
+                "delivery_address": "Aula SMP Contoh, Jl. Melati No. 12",
+                "total_amount": 1750000,
+                "notes": null,
+                "services": [
+                    {
+                        "service_date": "2026-12-12",
+                        "meal_period": "siang",
+                        "ready_time": "12:00",
+                        "portion_count": 50,
+                        "serving_style": "prasmanan",
+                        "package_name": null,
+                        "unit_price": null,
+                        "service_amount": null,
+                        "notes": null,
+                        "menu_items": [
+                            {
+                                "item_name": "Nasi putih",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 1,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Soto ayam",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 2,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Perkedel",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 3,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Kerupuk",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 4,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Sambal",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 5,
+                                "notes": null
+                            }
+                        ]
+                    }
+                ]
+            },
+            "note": ""
+        },
+        {
+            "id": "d02_multi_hari_nasi_kotak",
+            "tags": ["multi_jadwal", "multi_hari", "format_daftar"],
+            "reference_date": "2026-12-01",
+            "text": "Jadwal pelatihan guru\nSenin 7 Des\n- Sarapan (ready 06.30): nasi uduk, ayam goreng, orek tempe - 40 box\n- Makan siang (ready 12.00): nasi putih, ikan bakar, tumis buncis, sambal - 40 box\nSelasa 8 Des\n- Makan siang (ready 12.00): nasi putih, gulai ayam, lalapan - 40 box\nAntar ke Gedung Serbaguna Contoh, Jl. Kenanga No. 5",
+            "outcome": "parsed",
+            "uncertain_fields": [],
+            "expected": {
+                "event_label": null,
+                "source_channel": null,
+                "delivery_address": "Gedung Serbaguna Contoh, Jl. Kenanga No. 5",
+                "total_amount": null,
+                "notes": null,
+                "services": [
+                    {
+                        "service_date": "2026-12-07",
+                        "meal_period": "pagi",
+                        "ready_time": "06:30",
+                        "portion_count": 40,
+                        "serving_style": "nasi_kotak",
+                        "package_name": null,
+                        "unit_price": null,
+                        "service_amount": null,
+                        "notes": null,
+                        "menu_items": [
+                            {
+                                "item_name": "Nasi uduk",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 1,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Ayam goreng",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 2,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Orek tempe",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 3,
+                                "notes": null
+                            }
+                        ]
+                    },
+                    {
+                        "service_date": "2026-12-07",
+                        "meal_period": "siang",
+                        "ready_time": "12:00",
+                        "portion_count": 40,
+                        "serving_style": "nasi_kotak",
+                        "package_name": null,
+                        "unit_price": null,
+                        "service_amount": null,
+                        "notes": null,
+                        "menu_items": [
+                            {
+                                "item_name": "Nasi putih",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 1,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Ikan bakar",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 2,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Tumis buncis",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 3,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Sambal",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 4,
+                                "notes": null
+                            }
+                        ]
+                    },
+                    {
+                        "service_date": "2026-12-08",
+                        "meal_period": "siang",
+                        "ready_time": "12:00",
+                        "portion_count": 40,
+                        "serving_style": "nasi_kotak",
+                        "package_name": null,
+                        "unit_price": null,
+                        "service_amount": null,
+                        "notes": null,
+                        "menu_items": [
+                            {
+                                "item_name": "Nasi putih",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 1,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Gulai ayam",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 2,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Lalapan",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 3,
+                                "notes": null
+                            }
+                        ]
+                    }
+                ]
+            },
+            "note": "'box' dipetakan ke nasi_kotak"
+        },
+        {
+            "id": "d03_jam_tidak_jelas",
+            "tags": ["ambigu", "meal_period_null"],
+            "reference_date": "2026-12-01",
+            "text": "Mas, Jumat 11 Des jam 3 sore ya, 80 porsi prasmanan. Menu: nasi putih, ayam goreng, sayur lodeh, sambal, kerupuk. Di Ruang Rapat Dinas Contoh, Jl. Seruni No. 9.",
+            "outcome": "parsed",
+            "uncertain_fields": ["services[0].meal_period"],
+            "expected": {
+                "event_label": null,
+                "source_channel": null,
+                "delivery_address": "Ruang Rapat Dinas Contoh, Jl. Seruni No. 9",
+                "total_amount": null,
+                "notes": null,
+                "services": [
+                    {
+                        "service_date": "2026-12-11",
+                        "meal_period": null,
+                        "ready_time": "15:00",
+                        "portion_count": 80,
+                        "serving_style": "prasmanan",
+                        "package_name": null,
+                        "unit_price": null,
+                        "service_amount": null,
+                        "notes": null,
+                        "menu_items": [
+                            {
+                                "item_name": "Nasi putih",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 1,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Ayam goreng",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 2,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Sayur lodeh",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 3,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Sambal",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 4,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Kerupuk",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 5,
+                                "notes": null
+                            }
+                        ]
+                    }
+                ]
+            },
+            "note": "ATURAN PERLU DISEPAKATI: jam 15.00 = 'siang' atau ditandai tidak pasti. Di sini dipilih tidak pasti."
+        },
+        {
+            "id": "d04_item_tambahan_jumlah_beda",
+            "tags": ["item_quantity", "total_eksplisit"],
+            "reference_date": "2026-12-01",
+            "text": "Pesan untuk arisan Minggu 13 Des 2026, jam 10 pagi, Jl. Anggrek No. 8 Blok C. Nasi putih, ayam bakar, sayur asem, tempe goreng, sambal, kerupuk untuk 45 pax. Tambahan: es cendol 40 pax. Total 2.100.000",
+            "outcome": "parsed",
+            "uncertain_fields": [],
+            "expected": {
+                "event_label": null,
+                "source_channel": null,
+                "delivery_address": "Jl. Anggrek No. 8 Blok C",
+                "total_amount": 2100000,
+                "notes": null,
+                "services": [
+                    {
+                        "service_date": "2026-12-13",
+                        "meal_period": "pagi",
+                        "ready_time": "10:00",
+                        "portion_count": 45,
+                        "serving_style": null,
+                        "package_name": null,
+                        "unit_price": null,
+                        "service_amount": null,
+                        "notes": null,
+                        "menu_items": [
+                            {
+                                "item_name": "Nasi putih",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 1,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Ayam bakar",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 2,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Sayur asem",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 3,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Tempe goreng",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 4,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Sambal",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 5,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Kerupuk",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 6,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Es cendol",
+                                "quantity": 40,
+                                "quantity_unit": "pax",
+                                "sort_order": 7,
+                                "notes": null
+                            }
+                        ]
+                    }
+                ]
+            },
+            "note": ""
+        },
+        {
+            "id": "d05_singkatan_dan_typo",
+            "tags": ["singkatan", "typo", "harga_per_porsi"],
+            "reference_date": "2026-12-01",
+            "text": "mas pesen nasbox 30 bks utk 14/12 siang jam 11an. isi: nasi, ayam krispi, cap cay, tlr balado, krupuk, sambel. antar ke SMA Contoh 3, jl pahlawan no 20. 28rb/box",
+            "outcome": "parsed",
+            "uncertain_fields": [],
+            "expected": {
+                "event_label": null,
+                "source_channel": null,
+                "delivery_address": "SMA Contoh 3, Jl. Pahlawan No. 20",
+                "total_amount": null,
+                "notes": null,
+                "services": [
+                    {
+                        "service_date": "2026-12-14",
+                        "meal_period": "siang",
+                        "ready_time": "11:00",
+                        "portion_count": 30,
+                        "serving_style": "nasi_kotak",
+                        "package_name": null,
+                        "unit_price": 28000,
+                        "service_amount": null,
+                        "notes": null,
+                        "menu_items": [
+                            {
+                                "item_name": "Nasi",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 1,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Ayam krispi",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 2,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Cap cay",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 3,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Telur balado",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 4,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Kerupuk",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 5,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Sambal",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 6,
+                                "notes": null
+                            }
+                        ]
+                    }
+                ]
+            },
+            "note": "service_amount sengaja NULL: 30 x 28.000 tidak disebut eksplisit, jangan dihitung sendiri. Nama item dicocokkan tanpa beda huruf besar/kecil."
+        },
+        {
+            "id": "d06_tanggal_relatif",
+            "tags": ["tanggal_relatif"],
+            "reference_date": "2026-12-03",
+            "text": "Besok jam 7 pagi ya mas, sarapan 25 porsi prasmanan: nasi goreng, telur ceplok, bihun, kerupuk. Di Jl. Dahlia No. 3.",
+            "outcome": "parsed",
+            "uncertain_fields": [],
+            "expected": {
+                "event_label": null,
+                "source_channel": null,
+                "delivery_address": "Jl. Dahlia No. 3",
+                "total_amount": null,
+                "notes": null,
+                "services": [
+                    {
+                        "service_date": "2026-12-04",
+                        "meal_period": "pagi",
+                        "ready_time": "07:00",
+                        "portion_count": 25,
+                        "serving_style": "prasmanan",
+                        "package_name": null,
+                        "unit_price": null,
+                        "service_amount": null,
+                        "notes": null,
+                        "menu_items": [
+                            {
+                                "item_name": "Nasi goreng",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 1,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Telur ceplok",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 2,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Bihun",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 3,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Kerupuk",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 4,
+                                "notes": null
+                            }
+                        ]
+                    }
+                ]
+            },
+            "note": ""
+        },
+        {
+            "id": "d07_beberapa_pesan_pengirim",
+            "tags": ["multi_pesan", "pii_nama", "harga_per_porsi"],
+            "reference_date": "2026-12-01",
+            "text": "Bu Rina: Mas, mau pesan untuk acara wisuda TK tgl 19 Des\nBu Rina: Ada 150 porsi ya, siang\nBu Rina: Alamatnya Gedung Pertemuan Contoh, Jl. Cemara No. 1\nBu Rina: Menunya nasi kuning, ayam suwir, telur dadar iris, kering tempe, kerupuk\nSaya: Siap bu, 32.000 per porsi ya\nBu Rina: oke",
+            "outcome": "parsed",
+            "uncertain_fields": [],
+            "expected": {
+                "event_label": null,
+                "source_channel": null,
+                "delivery_address": "Gedung Pertemuan Contoh, Jl. Cemara No. 1",
+                "total_amount": null,
+                "notes": null,
+                "services": [
+                    {
+                        "service_date": "2026-12-19",
+                        "meal_period": "siang",
+                        "ready_time": null,
+                        "portion_count": 150,
+                        "serving_style": null,
+                        "package_name": null,
+                        "unit_price": 32000,
+                        "service_amount": null,
+                        "notes": null,
+                        "menu_items": [
+                            {
+                                "item_name": "Nasi kuning",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 1,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Ayam suwir",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 2,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Telur dadar iris",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 3,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Kering tempe",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 4,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Kerupuk",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 5,
+                                "notes": null
+                            }
+                        ]
+                    }
+                ]
+            },
+            "note": ""
+        },
+        {
+            "id": "d08_revisi_jumlah",
+            "tags": ["revisi", "multi_pesan", "paket_tanpa_isi"],
+            "reference_date": "2026-12-01",
+            "text": "Pelanggan: Paket B ya mas, 60 porsi, sarapan hari Rabu 16 Des jam 9 pagi, lokasi Balai Warga Contoh, Jl. Teratai No. 4.\nPelanggan: Mas revisi ya, Paket B jadi 70 porsi, lainnya tetap",
+            "outcome": "parsed",
+            "uncertain_fields": [],
+            "expected": {
+                "event_label": null,
+                "source_channel": null,
+                "delivery_address": "Balai Warga Contoh, Jl. Teratai No. 4",
+                "total_amount": null,
+                "notes": null,
+                "services": [
+                    {
+                        "service_date": "2026-12-16",
+                        "meal_period": "pagi",
+                        "ready_time": "09:00",
+                        "portion_count": 70,
+                        "serving_style": null,
+                        "package_name": "Paket B",
+                        "unit_price": null,
+                        "service_amount": null,
+                        "notes": null,
+                        "menu_items": []
+                    }
+                ]
+            },
+            "note": "Pesan terbaru menimpa pesan lama. Isi paket tidak ada di chat, jadi menu kosong."
+        },
+        {
+            "id": "d09_catatan_khusus",
+            "tags": ["notes", "total_kata"],
+            "reference_date": "2026-12-01",
+            "text": "Pesan 80 porsi buat Jumat 18 Des malam, ready 18.30, di GOR Contoh, Jl. Raya No. 77. Menu: nasi putih, rendang, sayur nangka, sambal ijo, kerupuk. Sambalnya dipisah ya, dan ada yang alergi udang jadi kerupuknya jangan kerupuk udang. Total 3 juta",
+            "outcome": "parsed",
+            "uncertain_fields": [],
+            "expected": {
+                "event_label": null,
+                "source_channel": null,
+                "delivery_address": "GOR Contoh, Jl. Raya No. 77",
+                "total_amount": 3000000,
+                "notes": null,
+                "services": [
+                    {
+                        "service_date": "2026-12-18",
+                        "meal_period": "malam",
+                        "ready_time": "18:30",
+                        "portion_count": 80,
+                        "serving_style": null,
+                        "package_name": null,
+                        "unit_price": null,
+                        "service_amount": null,
+                        "notes": "Sambal dipisah. Ada yang alergi udang, kerupuk bukan kerupuk udang.",
+                        "menu_items": [
+                            {
+                                "item_name": "Nasi putih",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 1,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Rendang",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 2,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Sayur nangka",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 3,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Sambal ijo",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 4,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Kerupuk",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 5,
+                                "notes": null
+                            }
+                        ]
+                    }
+                ]
+            },
+            "note": "Kolom notes berupa teks bebas: dinilai longgar/manual, tidak exact match."
+        },
+        {
+            "id": "d10_urutan_waktu_terbalik",
+            "tags": ["urutan_tertukar", "multi_jadwal", "format_daftar"],
+            "reference_date": "2026-12-01",
+            "text": "Menu Kamis 17 Desember 2026, 90 porsi tiap waktu makan, prasmanan. Lokasi Wisma Contoh, Jl. Flamboyan No. 2\n\nMakan malam (ready 18.00)\n1. pepes ikan\n2. tumis kangkung\n3. tahu goreng\n4. sambal terasi\n\nMakan siang (ready 11.00)\n1. nasi putih\n2. sup sayur\n3. ayam goreng lengkuas\n4. kerupuk\n\nSarapan pagi (ready 06.00)\n1. lontong sayur\n2. bakwan\n3. kerupuk",
+            "outcome": "parsed",
+            "uncertain_fields": [],
+            "expected": {
+                "event_label": null,
+                "source_channel": null,
+                "delivery_address": "Wisma Contoh, Jl. Flamboyan No. 2",
+                "total_amount": null,
+                "notes": null,
+                "services": [
+                    {
+                        "service_date": "2026-12-17",
+                        "meal_period": "malam",
+                        "ready_time": "18:00",
+                        "portion_count": 90,
+                        "serving_style": "prasmanan",
+                        "package_name": null,
+                        "unit_price": null,
+                        "service_amount": null,
+                        "notes": null,
+                        "menu_items": [
+                            {
+                                "item_name": "Pepes ikan",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 1,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Tumis kangkung",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 2,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Tahu goreng",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 3,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Sambal terasi",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 4,
+                                "notes": null
+                            }
+                        ]
+                    },
+                    {
+                        "service_date": "2026-12-17",
+                        "meal_period": "siang",
+                        "ready_time": "11:00",
+                        "portion_count": 90,
+                        "serving_style": "prasmanan",
+                        "package_name": null,
+                        "unit_price": null,
+                        "service_amount": null,
+                        "notes": null,
+                        "menu_items": [
+                            {
+                                "item_name": "Nasi putih",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 1,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Sup sayur",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 2,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Ayam goreng lengkuas",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 3,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Kerupuk",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 4,
+                                "notes": null
+                            }
+                        ]
+                    },
+                    {
+                        "service_date": "2026-12-17",
+                        "meal_period": "pagi",
+                        "ready_time": "06:00",
+                        "portion_count": 90,
+                        "serving_style": "prasmanan",
+                        "package_name": null,
+                        "unit_price": null,
+                        "service_amount": null,
+                        "notes": null,
+                        "menu_items": [
+                            {
+                                "item_name": "Lontong sayur",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 1,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Bakwan",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 2,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Kerupuk",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 3,
+                                "notes": null
+                            }
+                        ]
+                    }
+                ]
+            },
+            "note": "Kasus insiden menu tertukar: tiap menu harus tetap di jadwal makannya, urutan jadwal mengikuti urutan di chat."
+        },
+        {
+            "id": "d11_alamat_belum_disebut",
+            "tags": ["ambigu", "alamat_null"],
+            "reference_date": "2026-12-01",
+            "text": "Pesan 25 porsi nasi kotak Senin 21 Des siang ya, nasi putih, ayam goreng, sayur sop. Alamatnya nanti saya kabari",
+            "outcome": "parsed",
+            "uncertain_fields": ["delivery_address"],
+            "expected": {
+                "event_label": null,
+                "source_channel": null,
+                "delivery_address": null,
+                "total_amount": null,
+                "notes": null,
+                "services": [
+                    {
+                        "service_date": "2026-12-21",
+                        "meal_period": "siang",
+                        "ready_time": null,
+                        "portion_count": 25,
+                        "serving_style": "nasi_kotak",
+                        "package_name": null,
+                        "unit_price": null,
+                        "service_amount": null,
+                        "notes": null,
+                        "menu_items": [
+                            {
+                                "item_name": "Nasi putih",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 1,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Ayam goreng",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 2,
+                                "notes": null
+                            },
+                            {
+                                "item_name": "Sayur sop",
+                                "quantity": null,
+                                "quantity_unit": null,
+                                "sort_order": 3,
+                                "notes": null
+                            }
+                        ]
+                    }
+                ]
+            },
+            "note": "Alamat tidak boleh dikarang. DB mewajibkan alamat, jadi pemilik harus melengkapi sebelum simpan."
+        },
+        {
+            "id": "d12_butuh_klarifikasi",
+            "tags": ["input_kurang"],
+            "reference_date": "2026-12-01",
+            "text": "Mas besok ada nasi kotak nggak? Mau pesan",
+            "outcome": "needs_clarification",
+            "uncertain_fields": [],
+            "expected": null,
+            "note": "Tidak ada tanggal, jumlah, menu, atau alamat: tidak boleh ada pesanan yang dikarang."
+        },
+        {
+            "id": "d13_input_kosong",
+            "tags": ["input_kosong"],
+            "reference_date": "2026-12-01",
+            "text": "   \n",
+            "outcome": "empty_input",
+            "uncertain_fields": [],
+            "expected": null,
+            "note": ""
+        }
+    ]
+}
