@@ -1,3 +1,4 @@
+import { Router } from "express";
 import { createApp } from "@/app.factory.js";
 import { OrderServicesController } from "@/controllers/order-services.controller.js";
 import { createOrderServicesRouter } from "@/routes/order-services.route.js";
@@ -37,6 +38,7 @@ export function createOrderServicesHttpTestApp(overrides: Partial<OrderServicesU
 
     const orderServicesRouter = createOrderServicesRouter(new OrderServicesController(service));
     const app = createApp({
+        cateringOrdersRouter: Router(),
         orderServicesRouter,
         checkDatabase: async () => undefined,
     });

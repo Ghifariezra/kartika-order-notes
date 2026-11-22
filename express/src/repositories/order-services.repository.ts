@@ -1,17 +1,19 @@
-import type { Database, QueryExecutor } from "@/infrastructure/database.js";
+import type { Database } from "@/infrastructure/database.js";
 import { insertOrderMenuItems } from "@/repositories/order-menu-items.persistence.js";
-import type { OrderMenuItemRow } from "@/schemas/services/orders/order-menu-items.schema.js";
+import type {
+    OrderServiceDbRow,
+    OrderServiceRecord,
+} from "@/repositories/order-services.persistence.js";
+import { attachMenuItems, SERVICE_SELECT } from "@/repositories/order-services.persistence.js";
 import type {
     CreateOrderServiceInput,
-    OrderServiceRow,
     UpdateOrderServiceInput,
 } from "@/schemas/services/orders/order-services.schema.js";
 
-export type OrderMenuItemRecord = OrderMenuItemRow;
-export type OrderServiceRecord = Omit<OrderServiceRow, "service_date"> & {
-    service_date: string;
-    menu_items: OrderMenuItemRecord[];
-};
+export type {
+    OrderMenuItemRecord,
+    OrderServiceRecord,
+} from "@/repositories/order-services.persistence.js";
 
 export interface OrderServicesRepository {
     orderExists(orderId: string): Promise<boolean>;
@@ -25,26 +27,6 @@ export interface OrderServicesRepository {
     ): Promise<OrderServiceRecord | null>;
     delete(orderId: string, serviceId: string): Promise<boolean>;
 }
-
-type OrderServiceDbRow = Omit<OrderServiceRecord, "menu_items">;
-
-const SERVICE_SELECT = `
-    SELECT
-        s.id,
-        s.order_id,
-        to_char(s.service_date, 'YYYY-MM-DD') AS service_date,
-        s.meal_period,
-        to_char(s.ready_time, 'HH24:MI') AS ready_time,
-        s.portion_count,
-        s.serving_style,
-        s.package_name,
-        s.unit_price,
-        s.service_amount,
-        s.notes,
-        s.created_at,
-        s.updated_at
-    FROM order_services s
-`;
 
 /** PostgreSQL implementation of the order-services repository contract. */
 export class PgOrderServicesRepository implements OrderServicesRepository {
@@ -68,7 +50,7 @@ export class PgOrderServicesRepository implements OrderServicesRepository {
             [orderId],
         );
 
-        return this.attachMenuItems(this.database, result.rows);
+        return attachMenuItems(this.database, result.rows);
     }
 
     async findById(orderId: string, serviceId: string): Promise<OrderServiceRecord | null> {
@@ -78,7 +60,7 @@ export class PgOrderServicesRepository implements OrderServicesRepository {
              LIMIT 1`,
             [orderId, serviceId],
         );
-        const rows = await this.attachMenuItems(this.database, result.rows);
+        const rows = await attachMenuItems(this.database, result.rows);
         return rows[0] ?? null;
     }
 
@@ -194,33 +176,5 @@ export class PgOrderServicesRepository implements OrderServicesRepository {
         );
         // order_menu_items are deleted by the FK ON DELETE CASCADE in migration 004.
         return result.rows.length > 0;
-    }
-
-    private async attachMenuItems(
-        connection: QueryExecutor,
-        services: OrderServiceDbRow[],
-    ): Promise<OrderServiceRecord[]> {
-        if (services.length === 0) return [];
-
-        const serviceIds = services.map((service) => service.id);
-        const result = await connection.query<OrderMenuItemRecord>(
-            `SELECT id, service_id, item_name, quantity, quantity_unit, sort_order, notes, created_at
-             FROM order_menu_items
-             WHERE service_id = ANY($1::BIGINT[])
-             ORDER BY service_id, sort_order, id`,
-            [serviceIds],
-        );
-
-        const itemsByService = new Map<string, OrderMenuItemRecord[]>();
-        for (const item of result.rows) {
-            const items = itemsByService.get(item.service_id) ?? [];
-            items.push(item);
-            itemsByService.set(item.service_id, items);
-        }
-
-        return services.map((service) => ({
-            ...service,
-            menu_items: itemsByService.get(service.id) ?? [],
-        }));
     }
 }
