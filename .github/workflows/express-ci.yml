@@ -81,6 +81,9 @@ jobs:
 
     env:
       NODE_ENV: test
+
+      CORS_ORIGINS: ${{ secrets.CORS_ORIGINS }}
+
       USER_NEON: ${{ secrets.EXPRESS_TEST_USER_NEON }}
       PASS_NEON: ${{ secrets.EXPRESS_TEST_PASS_NEON }}
       POLLER_NEON: ${{ secrets.EXPRESS_TEST_POLLER_NEON }}
@@ -116,9 +119,9 @@ jobs:
         run: |
           set -euo pipefail
 
-          for variable in USER_NEON PASS_NEON POLLER_NEON DB_NEON EXPECTED_NEON_HOST EXPECTED_NEON_DB; do
+          for variable in CORS_ORIGINS USER_NEON PASS_NEON POLLER_NEON DB_NEON EXPECTED_NEON_HOST EXPECTED_NEON_DB; do
             if [[ -z "${!variable:-}" ]]; then
-              echo "::error::Missing required database configuration: ${variable}"
+              echo "::error::Missing required configuration: ${variable}"
               exit 1
             fi
           done

@@ -5,6 +5,27 @@ import request from "supertest";
 import { NotFoundError } from "@/errors/http-error.js";
 
 describe("Order Services HTTP API", () => {
+    it("disables Order Services routes outside test mode until authentication is implemented", async () => {
+        const previousNodeEnv = process.env.NODE_ENV;
+        process.env.NODE_ENV = "production";
+
+        try {
+            const context = createOrderServicesHttpTestApp();
+            const response = await request(context.app).get("/api/v1/orders/1/services");
+
+            expect(response.status).to.equal(403);
+            expect(response.body.success).to.equal(false);
+            expect(response.body.error.code).to.equal("ORDER_SERVICES_DISABLED");
+            expect(context.calls).to.have.length(0);
+        } finally {
+            if (previousNodeEnv === undefined) {
+                delete process.env.NODE_ENV;
+            } else {
+                process.env.NODE_ENV = previousNodeEnv;
+            }
+        }
+    });
+
     it("GET collection returns 200 and delegates the parent ID", async () => {
         const context = createOrderServicesHttpTestApp();
 
