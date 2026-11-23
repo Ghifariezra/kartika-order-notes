@@ -104,6 +104,7 @@ export class PgCateringOrdersRepository implements CateringOrdersRepository {
             this.database.query<CateringOrderRow>(
                 `SELECT
                     o.id,
+                    o.user_id,
                     o.event_label,
                     o.source_channel,
                     o.delivery_address,

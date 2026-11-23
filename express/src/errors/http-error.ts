@@ -27,3 +27,9 @@ export class NotFoundError extends HttpError {
         super(404, code, message);
     }
 }
+
+export class ConflictError extends HttpError {
+    constructor(code: string, message: string) {
+        super(409, code, message);
+    }
+}

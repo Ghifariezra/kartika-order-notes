@@ -15,6 +15,7 @@ describe("Catering Orders HTTP API", () => {
             event_label: "Workshop",
             delivery_address: "Aula Contoh",
         });
+        expect(response.body.data.items[0]).to.have.property("user_id", null);
         expect(response.body.data.pagination).to.deep.equal({
             page: 1,
             limit: 20,

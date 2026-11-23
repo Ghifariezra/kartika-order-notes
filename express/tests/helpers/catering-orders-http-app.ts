@@ -15,6 +15,7 @@ const sampleResult: CateringOrderListResult = {
     items: [
         {
             id: "1",
+            user_id: null,
             event_label: "Workshop",
             source_channel: "whatsapp",
             delivery_address: "Aula Contoh",
@@ -40,6 +41,7 @@ export function createCateringOrdersHttpTestApp(overrides: Partial<CateringOrder
     };
 
     const app = createApp({
+        usersRouter: Router(),
         cateringOrdersRouter: createCateringOrdersRouter(new CateringOrdersController(service)),
         orderServicesRouter: Router(),
         checkDatabase: async () => undefined,

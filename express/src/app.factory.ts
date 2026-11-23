@@ -7,6 +7,7 @@ import { sendError, sendSuccess } from "@/utils/http-response.js";
 import { getAllowedOrigins } from "./utils/allowed-origins.js";
 
 export interface AppDependencies {
+    usersRouter: Router;
     cateringOrdersRouter: Router;
     orderServicesRouter: Router;
     checkDatabase: () => Promise<unknown>;
@@ -49,9 +50,18 @@ export function createApp(dependencies: AppDependencies) {
     // Order data is not exposed until authentication and ownership checks are implemented.
     // Test mode uses the isolated .env.test database for API and repository tests.
     if (process.env.NODE_ENV === "test") {
+        app.use("/api/v1/users", dependencies.usersRouter);
         app.use("/api/v1/orders", dependencies.cateringOrdersRouter);
         app.use("/api/v1/orders/:orderId/services", dependencies.orderServicesRouter);
     } else {
+        app.use("/api/v1/users", (_request, response) => {
+            sendError(
+                response,
+                403,
+                "USERS_API_DISABLED",
+                "Users API dinonaktifkan sampai autentikasi tersedia.",
+            );
+        });
         app.get("/api/v1/orders", (_request, response) => {
             sendError(
                 response,

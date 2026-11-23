@@ -39,3 +39,7 @@ export const cleanupOrdersByPrefix = (prefix: string) =>
 
 // ID yang pasti tidak ada, untuk uji FK
 export const MISSING_ID = "999999999999";
+
+// Delete test users only after test orders have been cleaned up (FK uses ON DELETE RESTRICT).
+export const cleanupUsersByPrefix = (prefix: string) =>
+    query("DELETE FROM users WHERE starts_with(email, $1)", [prefix]);

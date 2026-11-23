@@ -48,10 +48,17 @@ export async function mochaGlobalTeardown() {
     assertNotMainDatabase(); // jaga-jaga sebelum DELETE apa pun
 
     // order_services dan order_menu_items ikut terhapus lewat ON DELETE CASCADE
-    const res = await query("DELETE FROM catering_orders WHERE left(event_label, $1) = $2", [
+    const orders = await query("DELETE FROM catering_orders WHERE left(event_label, $1) = $2", [
+        TEST_PREFIX.length,
+        TEST_PREFIX,
+    ]);
+    const users = await query("DELETE FROM users WHERE left(email, $1) = $2", [
         TEST_PREFIX.length,
         TEST_PREFIX,
     ]);
     await closePool();
-    console.log(`[teardown] selesai, ${res.rowCount ?? 0} pesanan tes dihapus`);
+    console.log(
+        `[teardown] selesai, ${orders.rowCount ?? 0} pesanan dan ` +
+            `${users.rowCount ?? 0} user tes dihapus`,
+    );
 }
