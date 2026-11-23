@@ -84,6 +84,7 @@ export type RecapQuery = z.infer<typeof recapQuerySchema>;
 // Baris mentah dari pg. BIGINT -> string, TIMESTAMPTZ -> Date.
 export interface CateringOrderRow {
     id: string;
+    user_id: string | null;
     event_label: string | null;
     source_channel: SourceChannel | null;
     delivery_address: string;

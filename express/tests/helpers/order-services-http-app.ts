@@ -38,6 +38,7 @@ export function createOrderServicesHttpTestApp(overrides: Partial<OrderServicesU
 
     const orderServicesRouter = createOrderServicesRouter(new OrderServicesController(service));
     const app = createApp({
+        usersRouter: Router(),
         cateringOrdersRouter: Router(),
         orderServicesRouter,
         checkDatabase: async () => undefined,

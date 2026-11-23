@@ -22,6 +22,7 @@ describe("database (Neon test branch)", () => {
             "002_scratch_test.sql",
             "003_cleanup_test_tables.sql",
             "004_create_catering_schema.sql",
+            "005_create_users_schema.sql",
         ]);
     });
 
@@ -31,9 +32,26 @@ describe("database (Neon test branch)", () => {
     });
 
     it("skema catering sudah terbentuk", async () => {
-        for (const t of ["catering_orders", "order_services", "order_menu_items"]) {
+        for (const t of ["users", "catering_orders", "order_services", "order_menu_items"]) {
             expect(await tableExists(t), t).to.equal(true);
         }
+    });
+
+    it("provides a nullable user_id foreign key on catering_orders", async () => {
+        const { rows } = await query<{ is_nullable: string }>(
+            `SELECT is_nullable FROM information_schema.columns
+             WHERE table_schema = 'public'
+               AND table_name = 'catering_orders'
+               AND column_name = 'user_id'`,
+        );
+        expect(rows[0]?.is_nullable).to.equal("YES");
+
+        const { rows: constraints } = await query<{ name: string }>(
+            `SELECT conname AS name
+             FROM pg_constraint
+             WHERE conname = 'fk_catering_orders_user'`,
+        );
+        expect(constraints.map((row) => row.name)).to.include("fk_catering_orders_user");
     });
 
     it("menolak alamat kosong (CHECK constraint)", async () => {
