@@ -38,6 +38,26 @@ export class AuthController {
         sendSuccess(response, 200, this.publicSessionResult(data));
     };
 
+    readonly me = async (request: Request, response: Response): Promise<void> => {
+        const principal = response.locals.auth as AuthenticatedPrincipal | undefined;
+
+        if (!principal) {
+            throw new UnauthorizedError(
+                "AUTHENTICATION_REQUIRED",
+                "Session atau Bearer token diperlukan",
+            );
+        }
+
+        const usesBearer = /^Bearer\s+\S+$/i.test(request.get("authorization") ?? "");
+
+        sendSuccess(response, 200, {
+            user: principal.user,
+            token_type: "Bearer",
+            session_type: usesBearer ? "bearer" : "cookie",
+            expires_at: principal.expires_at,
+        });
+    };
+
     readonly logout = async (request: Request, response: Response): Promise<void> => {
         const principal = response.locals.auth as AuthenticatedPrincipal | undefined;
         if (!principal) {

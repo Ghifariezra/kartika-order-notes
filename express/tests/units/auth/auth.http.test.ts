@@ -81,6 +81,80 @@ describe("Auth HTTP API", () => {
         expect(context.calls[0]?.method).to.equal("signIn");
     });
 
+    it("GET me returns the authenticated user and rejects missing credentials", async () => {
+        const context = createAuthHttpTestApp();
+
+        const missing = await request(context.app).get("/api/v1/auth/me");
+
+        expect(missing.status).to.equal(401);
+        expect(missing.body.error.code).to.equal("AUTHENTICATION_REQUIRED");
+
+        const response = await request(context.app)
+            .get("/api/v1/auth/me")
+            .set("Authorization", "Bearer valid-test-token");
+
+        expect(response.status).to.equal(200);
+        expect(response.body.success).to.equal(true);
+        expect(response.body.data).to.include({
+            token_type: "Bearer",
+            session_type: "bearer",
+        });
+
+        expect(response.body.data.user).to.deep.equal({
+            id: "1",
+            full_name: "Test User",
+            email: "test@example.test",
+        });
+
+        expect(response.body.data).not.to.have.property("access_token");
+        expect(response.body.data).not.to.have.property("session_id");
+        expect(response.body.data.user).not.to.have.property("password_hash");
+
+        expect(context.calls).to.deep.equal([
+            { method: "authenticate", args: ["valid-test-token"] },
+        ]);
+    });
+
+    it("GET me restores the authenticated user from the signed cookie", async () => {
+        const context = createAuthHttpTestApp();
+        const agent = request.agent(context.app);
+
+        const signin = await agent.post("/api/v1/auth/signin").send({
+            email: "user@example.test",
+            password: "correct horse battery staple",
+        });
+
+        expect(signin.status).to.equal(200);
+
+        const response = await agent.get("/api/v1/auth/me");
+
+        expect(response.status).to.equal(200);
+        expect(response.body.success).to.equal(true);
+        expect(response.body.data).to.include({
+            token_type: "Bearer",
+            session_type: "cookie",
+        });
+
+        expect(response.body.data.user).to.deep.equal({
+            id: "1",
+            full_name: "Test User",
+            email: "test@example.test",
+        });
+
+        expect(context.calls).to.deep.equal([
+            {
+                method: "signIn",
+                args: [
+                    {
+                        email: "user@example.test",
+                        password: "correct horse battery staple",
+                    },
+                ],
+            },
+            { method: "authenticate", args: ["valid-test-token"] },
+        ]);
+    });
+
     it("rejects invalid signup and signin payloads before calling the use case", async () => {
         const context = createAuthHttpTestApp();
         const signup = await request(context.app).post("/api/v1/auth/signup").send({

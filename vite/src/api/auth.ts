@@ -1,0 +1,52 @@
+import { apiRequest } from './client'
+
+export interface AuthUser {
+  id: string
+  full_name: string
+  email: string
+}
+
+export interface AuthSession {
+  user: AuthUser
+  token_type: 'Bearer'
+  session_type: 'cookie' | 'bearer'
+  expires_at: string
+}
+
+export interface SignInInput {
+  email: string
+  password: string
+}
+
+export interface SignUpInput {
+  full_name: string
+  email: string
+  password: string
+}
+
+export function signIn(input: SignInInput): Promise<AuthSession> {
+  return apiRequest<AuthSession>('/auth/signin', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export function signUp(input: SignUpInput): Promise<AuthSession> {
+  return apiRequest<AuthSession>('/auth/signup', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export function getCurrentUser(): Promise<AuthSession> {
+  return apiRequest<AuthSession>('/auth/me', {
+    requiresAuth: true,
+  })
+}
+
+export function signOut(): Promise<{ logged_out: boolean }> {
+  return apiRequest<{ logged_out: boolean }>('/auth/logout', {
+    method: 'POST',
+    requiresAuth: true,
+  })
+}

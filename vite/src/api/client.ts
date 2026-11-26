@@ -1,7 +1,7 @@
 export const API_BASE_URL = __API_BASE_URL__.replace(/\/+$/, '')
 
 export interface ApiErrorDetail {
-  field: string
+  field?: string
   message: string
 }
 
@@ -17,6 +17,22 @@ interface ErrorEnvelope {
     message: string
     details?: ApiErrorDetail[]
   }
+}
+
+export type QueryValue = string | number | boolean | null | undefined
+
+export type QueryParams = Record<string, QueryValue>
+
+export interface ApiRequestOptions extends RequestInit {
+  requiresAuth?: boolean
+}
+
+type UnauthorizedHandler = () => void
+
+let unauthorizedHandler: UnauthorizedHandler | null = null
+
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+  unauthorizedHandler = handler
 }
 
 export class ApiRequestError extends Error {
@@ -49,17 +65,37 @@ function isErrorEnvelope(value: unknown): value is ErrorEnvelope {
   return typeof value.error.code === 'string' && typeof value.error.message === 'string'
 }
 
+export function withQuery(path: string, query?: QueryParams): string {
+  if (!query) return path
+
+  const params = new URLSearchParams()
+
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === null) continue
+    params.set(key, String(value))
+  }
+
+  const search = params.toString()
+
+  if (!search) return path
+
+  return `${path}${path.includes('?') ? '&' : '?'}${search}`
+}
+
 export async function apiRequest<T>(
   path: string,
-  init: RequestInit = {},
+  init: ApiRequestOptions = {},
   timeoutMs = 15_000,
 ): Promise<T> {
+  const { requiresAuth = false, ...requestInit } = init
+
   const controller = new AbortController()
   const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs)
-  const headers = new Headers(init.headers)
+  const headers = new Headers(requestInit.headers)
 
   headers.set('Accept', 'application/json')
-  if (init.body !== undefined && !headers.has('Content-Type')) {
+
+  if (requestInit.body !== undefined && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
 
@@ -67,9 +103,10 @@ export async function apiRequest<T>(
 
   try {
     response = await fetch(`${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`, {
-      ...init,
+      ...requestInit,
       headers,
       signal: controller.signal,
+      credentials: requestInit.credentials ?? 'include',
     })
   } catch (error) {
     if (controller.signal.aborted) {
@@ -94,6 +131,10 @@ export async function apiRequest<T>(
   const payload: unknown = await response.json().catch(() => undefined)
 
   if (!response.ok) {
+    if (response.status === 401 && requiresAuth) {
+      unauthorizedHandler?.()
+    }
+
     if (isErrorEnvelope(payload)) {
       throw new ApiRequestError(
         payload.error.message,
@@ -119,4 +160,28 @@ export async function apiRequest<T>(
   }
 
   return payload.data
+}
+
+export function apiGet<T>(path: string, query?: QueryParams): Promise<T> {
+  return apiRequest<T>(withQuery(path, query))
+}
+
+export function apiPost<T>(path: string, body: unknown): Promise<T> {
+  return apiRequest<T>(path, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+}
+
+export function apiPatch<T>(path: string, body: unknown): Promise<T> {
+  return apiRequest<T>(path, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  })
+}
+
+export function apiDelete<T>(path: string): Promise<T> {
+  return apiRequest<T>(path, {
+    method: 'DELETE',
+  })
 }
