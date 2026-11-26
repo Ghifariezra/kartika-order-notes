@@ -58,4 +58,24 @@ describe("environment schema and connection URL", () => {
         expect(connection.searchParams.get("sslmode")).to.equal("verify-full");
         expect(connection.searchParams.get("channel_binding")).to.equal("require");
     });
+    it("requires strong JWT and cookie signing secrets in production", () => {
+        const missingSecrets = envSchema.safeParse({ ...validEnvironment, NODE_ENV: "production" });
+        expect(missingSecrets.success).to.equal(false);
+
+        const strongSecrets = envSchema.safeParse({
+            ...validEnvironment,
+            NODE_ENV: "production",
+            AUTH_JWT_SECRET: "production-jwt-secret-at-least-32-characters",
+            COOKIE_SESSION_KEYS: "production-cookie-signing-key-at-least-32-characters",
+        });
+        expect(strongSecrets.success).to.equal(true);
+
+        const weakSecrets = envSchema.safeParse({
+            ...validEnvironment,
+            NODE_ENV: "production",
+            AUTH_JWT_SECRET: "short",
+            COOKIE_SESSION_KEYS: "short",
+        });
+        expect(weakSecrets.success).to.equal(false);
+    });
 });

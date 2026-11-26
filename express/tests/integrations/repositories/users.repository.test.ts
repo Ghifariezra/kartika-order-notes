@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import {
     cleanupOrdersByPrefix,
     cleanupUsersByPrefix,
@@ -7,10 +8,13 @@ import {
 import { expect } from "chai";
 import { pool, query } from "@/configs/neon.config.js";
 import { PostgresDatabase } from "@/infrastructure/database.js";
+import { PgAuthRepository } from "@/repositories/auth.repository.js";
 import { PgUsersRepository } from "@/repositories/users.repository.js";
 
 const prefix = testLabel();
-const repository = new PgUsersRepository(new PostgresDatabase(pool));
+const database = new PostgresDatabase(pool);
+const repository = new PgUsersRepository(database);
+const authRepository = new PgAuthRepository(database);
 
 function input(suffix: string) {
     return {
@@ -146,6 +150,40 @@ describe("PgUsersRepository (PostgreSQL integration)", function () {
         expect(secondDeactivation?.updated_at.getTime()).to.equal(
             firstDeactivation?.updated_at.getTime(),
         );
+    });
+
+    it("revokes active sessions when a user's password changes", async () => {
+        const user = await repository.create(input("password-change"));
+        const tokenHash = randomBytes(32).toString("hex");
+        const sessionId = await authRepository.createSession(
+            user.id,
+            tokenHash,
+            new Date(Date.now() + 60 * 60 * 1000),
+        );
+
+        expect(sessionId).to.be.a("string");
+        expect(await authRepository.findActiveSession(tokenHash)).not.to.equal(null);
+
+        await repository.update(user.id, { password_hash: "new-scrypt-hash" });
+
+        expect(await authRepository.findActiveSession(tokenHash)).to.equal(null);
+    });
+
+    it("revokes active sessions when a user is deactivated", async () => {
+        const user = await repository.create(input("deactivate-session"));
+        const tokenHash = randomBytes(32).toString("hex");
+        const sessionId = await authRepository.createSession(
+            user.id,
+            tokenHash,
+            new Date(Date.now() + 60 * 60 * 1000),
+        );
+
+        expect(sessionId).to.be.a("string");
+        expect(await authRepository.findActiveSession(tokenHash)).not.to.equal(null);
+
+        await repository.deactivate(user.id);
+
+        expect(await authRepository.findActiveSession(tokenHash)).to.equal(null);
     });
 
     it("returns null for missing users", async () => {

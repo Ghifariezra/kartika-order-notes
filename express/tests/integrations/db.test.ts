@@ -23,6 +23,7 @@ describe("database (Neon test branch)", () => {
             "003_cleanup_test_tables.sql",
             "004_create_catering_schema.sql",
             "005_create_users_schema.sql",
+            "006_create_auth_sessions_schema.sql",
         ]);
     });
 
@@ -32,7 +33,13 @@ describe("database (Neon test branch)", () => {
     });
 
     it("skema catering sudah terbentuk", async () => {
-        for (const t of ["users", "catering_orders", "order_services", "order_menu_items"]) {
+        for (const t of [
+            "users",
+            "auth_sessions",
+            "catering_orders",
+            "order_services",
+            "order_menu_items",
+        ]) {
             expect(await tableExists(t), t).to.equal(true);
         }
     });

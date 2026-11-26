@@ -1,28 +1,20 @@
-import { ConflictError } from "@/errors/http-error.js";
 import type { Database } from "@/infrastructure/database.js";
+import { revokeActiveUserSessions } from "@/repositories/auth-sessions.persistence.js";
+import {
+    type CreateUserRecord,
+    insertUserRecord,
+    mapUniqueUserEmailError,
+    type UpdateUserRecord,
+    USER_SELECT,
+} from "@/repositories/users.persistence.js";
 import type { ListUsersQuery, UserRow } from "@/schemas/services/users/users.schema.js";
+import { createPaginationMeta, type PaginationMeta } from "@/utils/pagination.js";
+
+export type { CreateUserRecord, UpdateUserRecord } from "@/repositories/users.persistence.js";
 
 export type UserRecord = UserRow;
 
-export interface CreateUserRecord {
-    full_name: string;
-    email: string;
-    password_hash: string;
-}
-
-export interface UpdateUserRecord {
-    full_name?: string;
-    email?: string;
-    password_hash?: string;
-    is_active?: boolean;
-}
-
-export interface UserPagination {
-    page: number;
-    limit: number;
-    total: number;
-    total_pages: number;
-}
+export type UserPagination = PaginationMeta;
 
 export interface UserListResult {
     items: UserRecord[];
@@ -35,29 +27,6 @@ export interface UsersRepository {
     create(input: CreateUserRecord): Promise<UserRecord>;
     update(userId: string, input: UpdateUserRecord): Promise<UserRecord | null>;
     deactivate(userId: string): Promise<UserRecord | null>;
-}
-
-const USER_SELECT = `
-    id,
-    full_name,
-    email,
-    is_active,
-    created_at,
-    updated_at
-`;
-
-function mapUniqueEmailError(error: unknown): never {
-    if (
-        typeof error === "object" &&
-        error !== null &&
-        "code" in error &&
-        error.code === "23505" &&
-        "constraint" in error &&
-        error.constraint === "uq_users_email"
-    ) {
-        throw new ConflictError("USER_EMAIL_EXISTS", "Email sudah digunakan oleh pengguna lain");
-    }
-    throw error;
 }
 
 function buildUserFilters(query: ListUsersQuery): { where: string; params: unknown[] } {
@@ -113,12 +82,7 @@ export class PgUsersRepository implements UsersRepository {
         const total = Number(countResult.rows[0]?.total ?? 0);
         return {
             items: usersResult.rows,
-            pagination: {
-                page: query.page,
-                limit: query.limit,
-                total,
-                total_pages: Math.ceil(total / query.limit),
-            },
+            pagination: createPaginationMeta(query.page, query.limit, total),
         };
     }
 
@@ -135,18 +99,9 @@ export class PgUsersRepository implements UsersRepository {
 
     async create(input: CreateUserRecord): Promise<UserRecord> {
         try {
-            const result = await this.database.query<UserRecord>(
-                `INSERT INTO users (full_name, email, password_hash)
-                 VALUES ($1, $2, $3)
-                 RETURNING ${USER_SELECT}`,
-                [input.full_name, input.email, input.password_hash],
-            );
-
-            const created = result.rows[0];
-            if (!created) throw new Error("Database tidak mengembalikan user yang baru dibuat");
-            return created;
+            return await insertUserRecord(this.database, input);
         } catch (error) {
-            return mapUniqueEmailError(error);
+            return mapUniqueUserEmailError(error);
         }
     }
 
@@ -170,32 +125,47 @@ export class PgUsersRepository implements UsersRepository {
         if (assignments.length === 0) return this.findById(userId);
 
         try {
-            const result = await this.database.query<UserRecord>(
-                `UPDATE users
-                 SET ${assignments.join(", ")}, updated_at = CURRENT_TIMESTAMP
-                 WHERE id = $1
-                 RETURNING ${USER_SELECT}`,
-                values,
-            );
-            return result.rows[0] ?? null;
+            return await this.database.transaction(async (connection) => {
+                const result = await connection.query<UserRecord>(
+                    `UPDATE users
+                     SET ${assignments.join(", ")}, updated_at = CURRENT_TIMESTAMP
+                     WHERE id = $1
+                     RETURNING ${USER_SELECT}`,
+                    values,
+                );
+                const updated = result.rows[0] ?? null;
+
+                // Changing a password or deactivating an account invalidates all existing sessions.
+                if (updated && (input.password_hash !== undefined || input.is_active === false)) {
+                    await revokeActiveUserSessions(connection, userId);
+                }
+
+                return updated;
+            });
         } catch (error) {
-            return mapUniqueEmailError(error);
+            return mapUniqueUserEmailError(error);
         }
     }
 
-    /** Soft deletion preserves historical order ownership and prevents orphaning order records. */
+    /** Soft deletion preserves order history and revokes every active authentication session. */
     async deactivate(userId: string): Promise<UserRecord | null> {
-        const result = await this.database.query<UserRecord>(
-            `UPDATE users
-             SET is_active = FALSE,
-                 updated_at = CASE
-                     WHEN is_active THEN CURRENT_TIMESTAMP
-                     ELSE updated_at
-                 END
-             WHERE id = $1
-             RETURNING ${USER_SELECT}`,
-            [userId],
-        );
-        return result.rows[0] ?? null;
+        return this.database.transaction(async (connection) => {
+            const result = await connection.query<UserRecord>(
+                `UPDATE users
+                 SET is_active = FALSE,
+                     updated_at = CASE
+                         WHEN is_active THEN CURRENT_TIMESTAMP
+                         ELSE updated_at
+                     END
+                 WHERE id = $1
+                 RETURNING ${USER_SELECT}`,
+                [userId],
+            );
+            const deactivated = result.rows[0] ?? null;
+            if (!deactivated) return null;
+
+            await revokeActiveUserSessions(connection, userId);
+            return deactivated;
+        });
     }
 }
