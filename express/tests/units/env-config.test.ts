@@ -19,6 +19,25 @@ describe("environment schema and connection URL", () => {
         expect(parsed.CHANNEL_NEON).to.equal("require");
         expect(parsed.AI_SERVICE_URL).to.equal("http://localhost:8000");
         expect(parsed.AI_INTERNAL_KEY).to.equal("");
+        expect(parsed.ENABLE_OPEN_API).to.equal("false");
+    });
+
+    it("allows ENABLE_OPEN_API outside production but never in production", () => {
+        expect(
+            envSchema.safeParse({ ...validEnvironment, ENABLE_OPEN_API: "true" }).success,
+        ).to.equal(true);
+        expect(
+            envSchema.safeParse({ ...validEnvironment, ENABLE_OPEN_API: "yes" }).success,
+        ).to.equal(false);
+
+        const productionWithOpenApi = envSchema.safeParse({
+            ...validEnvironment,
+            NODE_ENV: "production",
+            AUTH_JWT_SECRET: "production-jwt-secret-at-least-32-characters",
+            COOKIE_SESSION_KEYS: "production-cookie-signing-key-at-least-32-characters",
+            ENABLE_OPEN_API: "true",
+        });
+        expect(productionWithOpenApi.success).to.equal(false);
     });
 
     it("rejects invalid PORT equivalence classes and boundaries", () => {

@@ -128,6 +128,32 @@ describe("AuthService", () => {
         expect(result.expires_at.getTime()).to.be.greaterThan(Date.now());
     });
 
+    it("returns only identity fields from signup even when the repository returns a full user row", async () => {
+        const context = makeRepository();
+        const createAccount = context.repository.createAccountWithSession.bind(context.repository);
+        context.repository.createAccountWithSession = async (input, issueSession) => {
+            const created = await createAccount(input, issueSession);
+            return {
+                ...created,
+                user: {
+                    ...created.user,
+                    is_active: true,
+                    created_at: new Date(),
+                    updated_at: new Date(),
+                } as typeof created.user,
+            };
+        };
+        const service = new AuthService(context.repository);
+
+        const result = await service.signUp({
+            full_name: "Test User",
+            email: "test@example.test",
+            password: "correct horse battery staple",
+        });
+
+        expect(Object.keys(result.user).sort()).to.deep.equal(["email", "full_name", "id"]);
+    });
+
     it("verifies Argon2id credentials and issues a new session on signin", async () => {
         const passwordHash = await hashPassword("correct horse battery staple");
         const context = makeRepository();

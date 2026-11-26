@@ -26,6 +26,9 @@ const envSchema = z
         AI_INTERNAL_KEY: z.string().default(""),
         AUTH_JWT_SECRET: z.string().optional(),
         COOKIE_SESSION_KEYS: z.string().optional(),
+        // Membuka route Users/Orders tanpa autentikasi di luar mode test (mis. untuk Postman di branch `deployment`).
+        // Dilarang di production.
+        ENABLE_OPEN_API: z.enum(["true", "false"]).default("false"),
     })
     .superRefine((value, context) => {
         if (value.AUTH_JWT_SECRET !== undefined && value.AUTH_JWT_SECRET.length < 32) {
@@ -45,6 +48,14 @@ const envSchema = z
                     message: "setiap key harus memiliki minimal 32 karakter",
                 });
             }
+        }
+
+        if (value.NODE_ENV === "production" && value.ENABLE_OPEN_API === "true") {
+            context.addIssue({
+                code: "custom",
+                path: ["ENABLE_OPEN_API"],
+                message: "tidak boleh true pada production",
+            });
         }
 
         if (value.NODE_ENV === "production") {

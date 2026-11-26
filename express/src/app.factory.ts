@@ -73,8 +73,19 @@ export function createApp(dependencies: AppDependencies) {
     app.use("/api/v1/auth", dependencies.authRouter);
 
     // User administration and order data remain restricted until authorization/ownership checks exist.
-    // Test mode uses the isolated .env.test database for API and repository tests.
-    if (process.env.NODE_ENV === "test") {
+    // They are opened only in test mode (isolated .env.test database) or, outside production, when
+    // ENABLE_OPEN_API=true is set explicitly (e.g. Postman against the `deployment` branch).
+    const openApi =
+        process.env.NODE_ENV === "test" ||
+        (process.env.NODE_ENV !== "production" && process.env.ENABLE_OPEN_API === "true");
+
+    if (openApi && process.env.NODE_ENV !== "test") {
+        console.warn(
+            "[security] ENABLE_OPEN_API=true: Users/Orders API terbuka tanpa autentikasi.",
+        );
+    }
+
+    if (openApi) {
         app.use("/api/v1/users", dependencies.usersRouter);
         app.use("/api/v1/orders", dependencies.cateringOrdersRouter);
         app.use("/api/v1/orders/:orderId/services", dependencies.orderServicesRouter);

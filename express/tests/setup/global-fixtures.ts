@@ -10,6 +10,9 @@ export const TEST_PREFIX = "__test__";
 // Identitas target DB: endpoint (tanpa -pooler) + nama database
 const target = (host: string, db: string) => `${host.replace("-pooler", "")}/${db}`;
 
+// Branch yang tidak boleh sama dengan branch test: production (.env) dan deployment (.env.dev)
+const PROTECTED_ENV_FILES = [".env", ".env.dev"];
+
 function assertNotMainDatabase() {
     if (env.NODE_ENV !== "test") {
         throw new Error(
@@ -17,17 +20,20 @@ function assertNotMainDatabase() {
         );
     }
 
-    // .env tidak ada (mis. di CI) -> tidak ada yang dibandingkan
-    if (!fs.existsSync(".env")) return;
+    // File env non-test (production lokal & deployment/dev) tidak boleh menunjuk ke database yang sama.
+    // File yang tidak ada (mis. di CI) dilewati.
+    for (const file of PROTECTED_ENV_FILES) {
+        if (!fs.existsSync(file)) continue;
 
-    const main = dotenv.parse(fs.readFileSync(".env"));
-    if (!main.POLLER_NEON || !main.DB_NEON) return;
+        const other = dotenv.parse(fs.readFileSync(file));
+        if (!other.POLLER_NEON || !other.DB_NEON) continue;
 
-    if (target(env.POLLER_NEON, env.DB_NEON) === target(main.POLLER_NEON, main.DB_NEON)) {
-        throw new Error(
-            "Target database di .env.test SAMA dengan .env. Tes dibatalkan agar database utama tidak tersentuh. " +
-                "Periksa POLLER_NEON dan DB_NEON di .env.test.",
-        );
+        if (target(env.POLLER_NEON, env.DB_NEON) === target(other.POLLER_NEON, other.DB_NEON)) {
+            throw new Error(
+                `Target database di .env.test SAMA dengan ${file}. Tes dibatalkan agar database lain tidak tersentuh. ` +
+                    "Periksa POLLER_NEON dan DB_NEON di .env.test.",
+            );
+        }
     }
 }
 

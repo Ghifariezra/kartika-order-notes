@@ -86,7 +86,11 @@ export class AuthService implements AuthUseCase {
         );
 
         return {
-            user: created.user,
+            user: {
+                id: created.user.id,
+                full_name: created.user.full_name,
+                email: created.user.email,
+            },
             access_token: created.access_token,
             token_type: "Bearer",
             expires_at: created.expires_at,
