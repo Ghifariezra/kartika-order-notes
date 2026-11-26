@@ -8,17 +8,13 @@ import type {
     CateringOrderRow,
     ListCateringOrdersQuery,
 } from "@/schemas/services/orders/catering-orders.schema.js";
+import { createPaginationMeta, type PaginationMeta } from "@/utils/pagination.js";
 
 export type CateringOrderRecord = CateringOrderRow & {
     services: OrderServiceRecord[];
 };
 
-export interface OrderPagination {
-    page: number;
-    limit: number;
-    total: number;
-    total_pages: number;
-}
+export type OrderPagination = PaginationMeta;
 
 export interface CateringOrderListResult {
     items: CateringOrderRecord[];
@@ -148,12 +144,7 @@ export class PgCateringOrdersRepository implements CateringOrdersRepository {
                 ...order,
                 services: servicesByOrder.get(order.id) ?? [],
             })),
-            pagination: {
-                page: query.page,
-                limit: query.limit,
-                total,
-                total_pages: Math.ceil(total / query.limit),
-            },
+            pagination: createPaginationMeta(query.page, query.limit, total),
         };
     }
 }

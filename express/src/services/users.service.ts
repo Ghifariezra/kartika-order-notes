@@ -1,7 +1,5 @@
 import { NotFoundError } from "@/errors/http-error.js";
 import type {
-    CreateUserRecord,
-    UpdateUserRecord,
     UserListResult,
     UserRecord,
     UsersRepository,
@@ -11,7 +9,7 @@ import type {
     ListUsersQuery,
     UpdateUserInput,
 } from "@/schemas/services/users/users.schema.js";
-import { hashPassword } from "@/utils/password.js";
+import { buildCreateUserRecord, buildUpdateUserRecord } from "@/services/user-record.factory.js";
 
 export interface UsersUseCase {
     list(query: ListUsersQuery): Promise<UserListResult>;
@@ -30,34 +28,23 @@ export class UsersService implements UsersUseCase {
     }
 
     async get(userId: string): Promise<UserRecord> {
-        const user = await this.repository.findById(userId);
-        if (!user) throw new NotFoundError("USER_NOT_FOUND", "Pengguna tidak ditemukan");
-        return user;
+        return this.requireUser(await this.repository.findById(userId));
     }
 
     async create(input: CreateUserInput): Promise<UserRecord> {
-        const record: CreateUserRecord = {
-            full_name: input.full_name,
-            email: input.email,
-            password_hash: await hashPassword(input.password),
-        };
-        return this.repository.create(record);
+        return this.repository.create(await buildCreateUserRecord(input));
     }
 
     async update(userId: string, input: UpdateUserInput): Promise<UserRecord> {
-        const { password, ...fields } = input;
-        const changes: UpdateUserRecord = { ...fields };
-        if (password !== undefined) {
-            changes.password_hash = await hashPassword(password);
-        }
-
-        const user = await this.repository.update(userId, changes);
-        if (!user) throw new NotFoundError("USER_NOT_FOUND", "Pengguna tidak ditemukan");
-        return user;
+        const changes = await buildUpdateUserRecord(input);
+        return this.requireUser(await this.repository.update(userId, changes));
     }
 
     async deactivate(userId: string): Promise<UserRecord> {
-        const user = await this.repository.deactivate(userId);
+        return this.requireUser(await this.repository.deactivate(userId));
+    }
+
+    private requireUser(user: UserRecord | null): UserRecord {
         if (!user) throw new NotFoundError("USER_NOT_FOUND", "Pengguna tidak ditemukan");
         return user;
     }

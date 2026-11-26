@@ -33,3 +33,15 @@ export class ConflictError extends HttpError {
         super(409, code, message);
     }
 }
+
+export class ForbiddenError extends HttpError {
+    constructor(code: string, message: string) {
+        super(403, code, message);
+    }
+}
+
+export class UnauthorizedError extends HttpError {
+    constructor(code: string, message: string) {
+        super(401, code, message);
+    }
+}

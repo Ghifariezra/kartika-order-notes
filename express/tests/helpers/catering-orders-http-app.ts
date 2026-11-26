@@ -41,6 +41,7 @@ export function createCateringOrdersHttpTestApp(overrides: Partial<CateringOrder
     };
 
     const app = createApp({
+        authRouter: Router(),
         usersRouter: Router(),
         cateringOrdersRouter: createCateringOrdersRouter(new CateringOrdersController(service)),
         orderServicesRouter: Router(),

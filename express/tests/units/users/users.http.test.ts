@@ -20,6 +20,45 @@ describe("Users HTTP API", () => {
         }
     });
 
+    it("opens user routes with ENABLE_OPEN_API=true outside production", async () => {
+        const previousNodeEnv = process.env.NODE_ENV;
+        const previousFlag = process.env.ENABLE_OPEN_API;
+        process.env.NODE_ENV = "development";
+        process.env.ENABLE_OPEN_API = "true";
+
+        try {
+            const context = createUsersHttpTestApp();
+            const response = await request(context.app).get("/api/v1/users");
+            expect(response.status).to.equal(200);
+            expect(context.calls).to.have.length(1);
+        } finally {
+            if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+            else process.env.NODE_ENV = previousNodeEnv;
+            if (previousFlag === undefined) delete process.env.ENABLE_OPEN_API;
+            else process.env.ENABLE_OPEN_API = previousFlag;
+        }
+    });
+
+    it("keeps user routes disabled in production even when ENABLE_OPEN_API=true", async () => {
+        const previousNodeEnv = process.env.NODE_ENV;
+        const previousFlag = process.env.ENABLE_OPEN_API;
+        process.env.NODE_ENV = "production";
+        process.env.ENABLE_OPEN_API = "true";
+
+        try {
+            const context = createUsersHttpTestApp();
+            const response = await request(context.app).get("/api/v1/users");
+            expect(response.status).to.equal(403);
+            expect(response.body.error.code).to.equal("USERS_API_DISABLED");
+            expect(context.calls).to.have.length(0);
+        } finally {
+            if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+            else process.env.NODE_ENV = previousNodeEnv;
+            if (previousFlag === undefined) delete process.env.ENABLE_OPEN_API;
+            else process.env.ENABLE_OPEN_API = previousFlag;
+        }
+    });
+
     it("GET collection applies query normalization and pagination", async () => {
         const context = createUsersHttpTestApp();
         const response = await request(context.app).get(

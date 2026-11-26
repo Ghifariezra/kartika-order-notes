@@ -51,6 +51,7 @@ export function createUsersHttpTestApp(overrides: Partial<UsersUseCase> = {}) {
     };
 
     const app = createApp({
+        authRouter: Router(),
         usersRouter: createUsersRouter(new UsersController(service)),
         cateringOrdersRouter: Router(),
         orderServicesRouter: Router(),
