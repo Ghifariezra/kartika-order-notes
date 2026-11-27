@@ -5,6 +5,7 @@ import type * as React from 'react'
 
 function Label({ className, ...props }: React.ComponentProps<'label'>) {
   return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: Consumers associate this reusable label using htmlFor or a nested control.
     <label
       data-slot="label"
       className={cn(

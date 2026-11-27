@@ -28,6 +28,7 @@ function ButtonGroup({
   ...props
 }: React.ComponentProps<'div'> & VariantProps<typeof buttonGroupVariants>) {
   return (
+    // biome-ignore lint/a11y/useSemanticElements: A button group is an ARIA group, not a form fieldset.
     <div
       role="group"
       data-slot="button-group"

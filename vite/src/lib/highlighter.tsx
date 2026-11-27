@@ -90,17 +90,25 @@ export async function loadHighlighter(language: string) {
         lang === 'ansi' ? code.split('\n').flatMap((line) => tokenize(line)) : tokenize(code)
 
       return {
-        lines: tokens.map((line) =>
-          line.map((token, index) => (
-            <span
-              key={index}
-              style={token.htmlStyle as React.CSSProperties}
-              className="text-(--shiki-light) dark:text-(--shiki-dark)"
-            >
-              {token.content}
-            </span>
-          )),
-        ),
+        lines: tokens.map((line) => {
+          const tokenOccurrences = new Map<string, number>()
+
+          return line.map((token) => {
+            const identity = `${token.content}:${JSON.stringify(token.htmlStyle ?? {})}`
+            const occurrence = tokenOccurrences.get(identity) ?? 0
+            tokenOccurrences.set(identity, occurrence + 1)
+
+            return (
+              <span
+                key={`${identity}:${occurrence}`}
+                style={token.htmlStyle as React.CSSProperties}
+                className="text-(--shiki-light) dark:text-(--shiki-dark)"
+              >
+                {token.content}
+              </span>
+            )
+          })
+        }),
         state: shiki.getLastGrammarState(tokens),
       }
     },
