@@ -36,5 +36,5 @@ function collectionPath(orderId: string): string {
 }
 
 export function listOrderServices(orderId: string): Promise<OrderService[]> {
-  return apiRequest<OrderService[]>(collectionPath(orderId))
+  return apiRequest<OrderService[]>(collectionPath(orderId), { requiresAuth: true })
 }

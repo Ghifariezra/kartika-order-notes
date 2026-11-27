@@ -12,6 +12,7 @@ export function createAuthRouter(controller: AuthController, service: AuthUseCas
     router.post("/signup", controller.signUp);
     router.post("/signin", controller.signIn);
     router.post("/login", controller.signIn);
+    router.get("/me", requireAuth(service), controller.me);
     router.post("/logout", requireAuth(service), controller.logout);
 
     return router;
