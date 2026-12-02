@@ -21,20 +21,20 @@ Frontend application for **Kartika Order Notes**, an order-tracking tool for the
 
 ## Tech Stack
 
-| Category | Library / Tool |
-| --- | --- |
-| Framework | React 19, TypeScript |
-| Build tool | Vite 8 with `@vitejs/plugin-react` |
-| Routing | React Router 7 (`react-router-dom`) |
-| State | Zustand |
-| Styling | Tailwind CSS 4 (`@tailwindcss/vite`), `tw-animate-css`, `class-variance-authority` |
-| UI components | shadcn/ui on Base UI (`@base-ui/react`), `cmdk`, `embla-carousel-react`, `input-otp`, `react-day-picker`, `react-resizable-panels` |
-| Icons & fonts | `lucide-react`, Inter Variable (`@fontsource-variable/inter`) |
-| Charts | Recharts |
-| Dates | `date-fns` |
-| Code highlighting | Shiki |
-| Lint / format | Biome |
-| Package manager | pnpm `11.20.0` |
+| Category          | Library / Tool                                                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Framework         | React 19, TypeScript                                                                                                               |
+| Build tool        | Vite 8 with `@vitejs/plugin-react`                                                                                                 |
+| Routing           | React Router 7 (`react-router-dom`)                                                                                                |
+| State             | Zustand                                                                                                                            |
+| Styling           | Tailwind CSS 4 (`@tailwindcss/vite`), `tw-animate-css`, `class-variance-authority`                                                 |
+| UI components     | shadcn/ui on Base UI (`@base-ui/react`), `cmdk`, `embla-carousel-react`, `input-otp`, `react-day-picker`, `react-resizable-panels` |
+| Icons & fonts     | `lucide-react`, Inter Variable (`@fontsource-variable/inter`)                                                                      |
+| Charts            | Recharts                                                                                                                           |
+| Dates             | `date-fns`                                                                                                                         |
+| Code highlighting | Shiki                                                                                                                              |
+| Lint / format     | Biome                                                                                                                              |
+| Package manager   | pnpm `11.20.0`                                                                                                                     |
 
 ## Requirements
 
@@ -69,16 +69,16 @@ Frontend application for **Kartika Order Notes**, an order-tracking tool for the
 
 Environment variables are loaded by Vite according to the current mode (`pnpm dev` uses `development`, `pnpm build` uses `production`). Variables set in the shell or CI environment take precedence over values from files.
 
-| File | Used by | Notes |
-| --- | --- | --- |
-| `.env.example` | Reference | Template listing the supported variables. Copy it, do not edit it for local values. |
-| `.env.development.local` | `pnpm dev` | Your local development values. Local files should not be committed. |
-| `.env.production` | `pnpm build` | Values for the production build. Keep only public values in it. |
+| File                     | Used by      | Notes                                                                               |
+| ------------------------ | ------------ | ----------------------------------------------------------------------------------- |
+| `.env.example`           | Reference    | Template listing the supported variables. Copy it, do not edit it for local values. |
+| `.env.development.local` | `pnpm dev`   | Your local development values. Local files should not be committed.                 |
+| `.env.production`        | `pnpm build` | Values for the production build. Keep only public values in it.                     |
 
-| Variable | Required | Description |
-| --- | --- | --- |
-| `VITE_API_BASE_URL` | **Yes** | Base URL of the backend API. Injected at build time as `__API_BASE_URL__`. The Vite config throws an error if it is missing or empty. |
-| `API_PROXY_TARGET` | No | Dev only. When set, requests to `/api` made by the dev server are proxied to this target (with `changeOrigin` enabled). |
+| Variable            | Required | Description                                                                                                                           |
+| ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_API_BASE_URL` | **Yes**  | Base URL of the backend API. Injected at build time as `__API_BASE_URL__`. The Vite config throws an error if it is missing or empty. |
+| `API_PROXY_TARGET`  | No       | Dev only. When set, requests to `/api` made by the dev server are proxied to this target (with `changeOrigin` enabled).               |
 
 Example `.env.development.local`:
 
@@ -108,17 +108,17 @@ Start the backend first (see the [Express Quick Start](../express/README.md#quic
 
 ## Available Scripts
 
-| Command | Description |
-| --- | --- |
-| `pnpm dev` | Start development server |
-| `pnpm build` | Type-check (`tsc -b`) and build the production application |
-| `pnpm preview` | Preview the production build locally |
-| `pnpm check` | Run Biome checks (lint, format, import order) |
-| `pnpm check:write` | Apply Biome automatic fixes |
-| `pnpm lint` | Run Biome lint |
-| `pnpm lint:fix` | Apply Biome lint fixes |
-| `pnpm format` | Format source files |
-| `pnpm format:check` | Check formatting without modifying files |
+| Command             | Description                                                |
+| ------------------- | ---------------------------------------------------------- |
+| `pnpm dev`          | Start development server                                   |
+| `pnpm build`        | Type-check (`tsc -b`) and build the production application |
+| `pnpm preview`      | Preview the production build locally                       |
+| `pnpm check`        | Run Biome checks (lint, format, import order)              |
+| `pnpm check:write`  | Apply Biome automatic fixes                                |
+| `pnpm lint`         | Run Biome lint                                             |
+| `pnpm lint:fix`     | Apply Biome lint fixes                                     |
+| `pnpm format`       | Format source files                                        |
+| `pnpm format:check` | Check formatting without modifying files                   |
 
 ## Project Structure
 
@@ -201,9 +201,9 @@ The frontend is configured for GitHub Pages deployment through GitHub Actions.
 
 ## Troubleshooting
 
-| Symptom | Likely cause and fix |
-| --- | --- |
+| Symptom                                                                          | Likely cause and fix                                                                                                          |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `VITE_API_BASE_URL is required for "<mode>" mode.` on `pnpm dev` or `pnpm build` | The variable is missing or empty. Set it in `.env.development.local` (dev), `.env.production` (build), or the CI environment. |
-| API calls fail with CORS errors | Add the frontend origin to `CORS_ORIGINS` on the backend, or use the dev proxy (`API_PROXY_TARGET`). |
-| Proxy has no effect | `API_PROXY_TARGET` is not set, or request paths do not start with `/api`. Restart the dev server after changing env files. |
-| Assets return 404 after deploying | The deployment path does not match the `base` value (`/kartika-order-notes/`) in `vite.config.ts`. |
+| API calls fail with CORS errors                                                  | Add the frontend origin to `CORS_ORIGINS` on the backend, or use the dev proxy (`API_PROXY_TARGET`).                          |
+| Proxy has no effect                                                              | `API_PROXY_TARGET` is not set, or request paths do not start with `/api`. Restart the dev server after changing env files.    |
+| Assets return 404 after deploying                                                | The deployment path does not match the `base` value (`/kartika-order-notes/`) in `vite.config.ts`.                            |
