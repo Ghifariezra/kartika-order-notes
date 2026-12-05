@@ -1,6 +1,6 @@
 import cookieSession from "cookie-session";
 import cors from "cors";
-import express, { type Router } from "express";
+import express, { type RequestHandler, type Router } from "express";
 import helmet from "helmet";
 import morgan from "morgan";
 import { AUTH_COOKIE_NAME, AUTH_SESSION_TTL_MS, getAuthConfig } from "@/configs/auth.config.js";
@@ -9,12 +9,18 @@ import { createGlobalRateLimiter } from "@/middlewares/rate-limit.js";
 import { sendError, sendSuccess } from "@/utils/http-response.js";
 import { getAllowedOrigins } from "./utils/allowed-origins.js";
 
+export interface OrderRouteGuards {
+    requireAuth: RequestHandler;
+    requireOrderOwner: RequestHandler;
+}
+
 export interface AppDependencies {
     authRouter: Router;
     usersRouter: Router;
     cateringOrdersRouter: Router;
     orderServicesRouter: Router;
     checkDatabase: () => Promise<unknown>;
+    orderGuards?: OrderRouteGuards;
 }
 
 /** Application factory. Infrastructure and use-case instances are supplied by the composition root. */
@@ -74,23 +80,35 @@ export function createApp(dependencies: AppDependencies) {
     // Signup/signin issue signed cookie sessions; Bearer JWTs remain supported for API clients.
     app.use("/api/v1/auth", dependencies.authRouter);
 
-    // User administration and order data remain restricted until authorization/ownership checks exist.
-    // They are opened only in test mode (isolated .env.test database) or, outside production, when
-    // ENABLE_OPEN_API=true is set explicitly (e.g. Postman against the `deployment` branch).
+    // Order data is protected by authentication + ownership checks when guards are supplied
+    // (the production composition root always supplies them).
+    const guards = dependencies.orderGuards;
+    if (guards) {
+        app.use(
+            "/api/v1/orders/:orderId/services",
+            guards.requireAuth,
+            guards.requireOrderOwner,
+            dependencies.orderServicesRouter,
+        );
+        app.use("/api/v1/orders", guards.requireAuth, dependencies.cateringOrdersRouter);
+    }
+
+    // The Users API has no roles yet, so it stays closed unless explicitly opened outside production.
+    // Without guards, order routes follow the same rule (only used by isolated tests).
     const openApi =
         process.env.NODE_ENV === "test" ||
         (process.env.NODE_ENV !== "production" && process.env.ENABLE_OPEN_API === "true");
 
     if (openApi && process.env.NODE_ENV !== "test") {
-        console.warn(
-            "[security] ENABLE_OPEN_API=true: Users/Orders API terbuka tanpa autentikasi.",
-        );
+        console.warn("[security] ENABLE_OPEN_API=true: Users API terbuka tanpa autentikasi.");
     }
 
     if (openApi) {
         app.use("/api/v1/users", dependencies.usersRouter);
-        app.use("/api/v1/orders", dependencies.cateringOrdersRouter);
-        app.use("/api/v1/orders/:orderId/services", dependencies.orderServicesRouter);
+        if (!guards) {
+            app.use("/api/v1/orders", dependencies.cateringOrdersRouter);
+            app.use("/api/v1/orders/:orderId/services", dependencies.orderServicesRouter);
+        }
     } else {
         app.use("/api/v1/users", (_request, response) => {
             sendError(
@@ -100,22 +118,24 @@ export function createApp(dependencies: AppDependencies) {
                 "Users API dinonaktifkan sampai autentikasi tersedia.",
             );
         });
-        app.get("/api/v1/orders", (_request, response) => {
-            sendError(
-                response,
-                403,
-                "ORDERS_READ_DISABLED",
-                "Order API dinonaktifkan sampai autentikasi tersedia.",
-            );
-        });
-        app.use("/api/v1/orders/:orderId/services", (_request, response) => {
-            sendError(
-                response,
-                403,
-                "ORDER_SERVICES_DISABLED",
-                "Order Services API dinonaktifkan sampai autentikasi tersedia.",
-            );
-        });
+        if (!guards) {
+            app.get("/api/v1/orders", (_request, response) => {
+                sendError(
+                    response,
+                    403,
+                    "ORDERS_READ_DISABLED",
+                    "Order API dinonaktifkan sampai autentikasi tersedia.",
+                );
+            });
+            app.use("/api/v1/orders/:orderId/services", (_request, response) => {
+                sendError(
+                    response,
+                    403,
+                    "ORDER_SERVICES_DISABLED",
+                    "Order Services API dinonaktifkan sampai autentikasi tersedia.",
+                );
+            });
+        }
     }
 
     app.use(errorHandler);

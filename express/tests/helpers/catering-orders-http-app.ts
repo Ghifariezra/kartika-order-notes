@@ -1,15 +1,27 @@
+import type { RequestHandler } from "express";
 import { Router } from "express";
 import { createApp } from "@/app.factory.js";
 import { CateringOrdersController } from "@/controllers/catering-orders.controller.js";
 import type { CateringOrderListResult } from "@/repositories/catering-orders.repository.js";
 import { createCateringOrdersRouter } from "@/routes/catering-orders.route.js";
 import type { ListCateringOrdersQuery } from "@/schemas/services/orders/catering-orders.schema.js";
+import type { AuthenticatedPrincipal } from "@/services/auth.service.js";
 import type { CateringOrdersUseCase } from "@/services/catering-orders.service.js";
 
 export interface RecordedCateringOrderCall {
     method: string;
     args: unknown[];
 }
+
+const principal: AuthenticatedPrincipal = {
+    session_id: "10",
+    user: { id: "1", full_name: "Test User", email: "test@example.test" },
+    expires_at: new Date("2026-12-03T00:00:00.000Z"),
+};
+const injectPrincipal: RequestHandler = (_request, response, next) => {
+    response.locals.auth = principal;
+    next();
+};
 
 const sampleResult: CateringOrderListResult = {
     items: [
@@ -33,7 +45,7 @@ const sampleResult: CateringOrderListResult = {
 export function createCateringOrdersHttpTestApp(overrides: Partial<CateringOrdersUseCase> = {}) {
     const calls: RecordedCateringOrderCall[] = [];
     const service: CateringOrdersUseCase = {
-        list: async (query: ListCateringOrdersQuery) => {
+        list: async (query: ListCateringOrdersQuery, _ownerId: string) => {
             calls.push({ method: "list", args: [query] });
             return sampleResult;
         },
@@ -46,6 +58,10 @@ export function createCateringOrdersHttpTestApp(overrides: Partial<CateringOrder
         cateringOrdersRouter: createCateringOrdersRouter(new CateringOrdersController(service)),
         orderServicesRouter: Router(),
         checkDatabase: async () => undefined,
+        orderGuards: {
+            requireAuth: injectPrincipal,
+            requireOrderOwner: (_req, _res, next) => next(),
+        },
     });
 
     return { app, calls };

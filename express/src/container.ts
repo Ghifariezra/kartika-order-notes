@@ -5,8 +5,11 @@ import { CateringOrdersController } from "@/controllers/catering-orders.controll
 import { OrderServicesController } from "@/controllers/order-services.controller.js";
 import { UsersController } from "@/controllers/users.controller.js";
 import { PostgresDatabase } from "@/infrastructure/database.js";
+import { requireAuth } from "@/middlewares/require-auth.js";
+import { requireOrderOwner } from "@/middlewares/require-order-owner.js";
 import { PgAuthRepository } from "@/repositories/auth.repository.js";
 import { PgCateringOrdersRepository } from "@/repositories/catering-orders.repository.js";
+import { PgOrderOwnershipRepository } from "@/repositories/order-ownership.repository.js";
 import { PgOrderServicesRepository } from "@/repositories/order-services.repository.js";
 import { PgUsersRepository } from "@/repositories/users.repository.js";
 import { createAuthRouter } from "@/routes/auth.route.js";
@@ -41,6 +44,7 @@ const orderServicesRepository = new PgOrderServicesRepository(database);
 const orderServicesService = new OrderServicesService(orderServicesRepository);
 const orderServicesController = new OrderServicesController(orderServicesService);
 const orderServicesRouter = createOrderServicesRouter(orderServicesController);
+const orderOwnershipRepository = new PgOrderOwnershipRepository(database);
 
 export const app = createApp({
     authRouter,
@@ -48,4 +52,8 @@ export const app = createApp({
     cateringOrdersRouter,
     orderServicesRouter,
     checkDatabase: async () => database.query("SELECT 1"),
+    orderGuards: {
+        requireAuth: requireAuth(authService),
+        requireOrderOwner: requireOrderOwner(orderOwnershipRepository),
+    },
 });

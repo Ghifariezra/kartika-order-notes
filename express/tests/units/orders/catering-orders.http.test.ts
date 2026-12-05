@@ -56,24 +56,4 @@ describe("Catering Orders HTTP API", () => {
         expect(response.body.error.details[0].field).to.equal("limit");
         expect(context.calls).to.have.length(0);
     });
-
-    it("keeps the order collection disabled outside the isolated test environment", async () => {
-        const previousNodeEnv = process.env.NODE_ENV;
-        process.env.NODE_ENV = "production";
-
-        try {
-            const context = createCateringOrdersHttpTestApp();
-            const response = await request(context.app).get("/api/v1/orders");
-
-            expect(response.status).to.equal(403);
-            expect(response.body.error.code).to.equal("ORDERS_READ_DISABLED");
-            expect(context.calls).to.have.length(0);
-        } finally {
-            if (previousNodeEnv === undefined) {
-                delete process.env.NODE_ENV;
-            } else {
-                process.env.NODE_ENV = previousNodeEnv;
-            }
-        }
-    });
 });

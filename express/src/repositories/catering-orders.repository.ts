@@ -23,10 +23,13 @@ export interface CateringOrderListResult {
 }
 
 export interface CateringOrdersRepository {
-    findAll(query: ListCateringOrdersQuery): Promise<CateringOrderListResult>;
+    findAll(query: ListCateringOrdersQuery, ownerId?: string): Promise<CateringOrderListResult>;
 }
 
-function buildOrderFilters(query: ListCateringOrdersQuery): {
+function buildOrderFilters(
+    query: ListCateringOrdersQuery,
+    ownerId?: string,
+): {
     where: string;
     params: unknown[];
 } {
@@ -36,6 +39,10 @@ function buildOrderFilters(query: ListCateringOrdersQuery): {
         params.push(value);
         return `$${params.length}`;
     };
+
+    if (ownerId !== undefined) {
+        conditions.push(`o.user_id = ${bind(ownerId)}`);
+    }
 
     if (query.q) {
         const search = bind(`%${escapeLike(query.q)}%`);
@@ -83,8 +90,11 @@ function buildOrderFilters(query: ListCateringOrdersQuery): {
 export class PgCateringOrdersRepository implements CateringOrdersRepository {
     constructor(private readonly database: Database) {}
 
-    async findAll(query: ListCateringOrdersQuery): Promise<CateringOrderListResult> {
-        const filters = buildOrderFilters(query);
+    async findAll(
+        query: ListCateringOrdersQuery,
+        ownerId?: string,
+    ): Promise<CateringOrderListResult> {
+        const filters = buildOrderFilters(query, ownerId);
         const where = filters.where;
         const countParams = filters.params;
         const pageParams = [...filters.params, query.limit, (query.page - 1) * query.limit];
