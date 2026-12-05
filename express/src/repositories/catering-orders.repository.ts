@@ -8,6 +8,7 @@ import type {
     CateringOrderRow,
     ListCateringOrdersQuery,
 } from "@/schemas/services/orders/catering-orders.schema.js";
+import { escapeLike } from "@/utils/escape-like.js";
 import { createPaginationMeta, type PaginationMeta } from "@/utils/pagination.js";
 
 export type CateringOrderRecord = CateringOrderRow & {
@@ -37,7 +38,7 @@ function buildOrderFilters(query: ListCateringOrdersQuery): {
     };
 
     if (query.q) {
-        const search = bind(`%${query.q}%`);
+        const search = bind(`%${escapeLike(query.q)}%`);
         conditions.push(`(
             COALESCE(o.event_label, '') ILIKE ${search}
             OR o.delivery_address ILIKE ${search}

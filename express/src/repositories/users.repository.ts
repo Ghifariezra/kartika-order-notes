@@ -8,6 +8,7 @@ import {
     USER_SELECT,
 } from "@/repositories/users.persistence.js";
 import type { ListUsersQuery, UserRow } from "@/schemas/services/users/users.schema.js";
+import { escapeLike } from "@/utils/escape-like.js";
 import { createPaginationMeta, type PaginationMeta } from "@/utils/pagination.js";
 
 export type { CreateUserRecord, UpdateUserRecord } from "@/repositories/users.persistence.js";
@@ -38,7 +39,7 @@ function buildUserFilters(query: ListUsersQuery): { where: string; params: unkno
     };
 
     if (query.q) {
-        const search = bind(`%${query.q}%`);
+        const search = bind(`%${escapeLike(query.q)}%`);
         conditions.push(`(u.full_name ILIKE ${search} OR u.email ILIKE ${search})`);
     }
 

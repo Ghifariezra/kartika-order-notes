@@ -5,6 +5,7 @@ import helmet from "helmet";
 import morgan from "morgan";
 import { AUTH_COOKIE_NAME, AUTH_SESSION_TTL_MS, getAuthConfig } from "@/configs/auth.config.js";
 import { errorHandler } from "@/middlewares/error-handler.js";
+import { createGlobalRateLimiter } from "@/middlewares/rate-limit.js";
 import { sendError, sendSuccess } from "@/utils/http-response.js";
 import { getAllowedOrigins } from "./utils/allowed-origins.js";
 
@@ -44,6 +45,7 @@ export function createApp(dependencies: AppDependencies) {
             optionsSuccessStatus: 204,
         }),
     );
+    app.use("/api/v1", createGlobalRateLimiter());
     app.use(
         cookieSession({
             name: AUTH_COOKIE_NAME,
