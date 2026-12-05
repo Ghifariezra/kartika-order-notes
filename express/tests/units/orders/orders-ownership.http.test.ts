@@ -1,0 +1,194 @@
+import { makeOrderServiceRecord } from "@tests/helpers/order-services.fixtures.js";
+import { expect } from "chai";
+import { Router } from "express";
+import request from "supertest";
+import { createApp } from "@/app.factory.js";
+import { CateringOrdersController } from "@/controllers/catering-orders.controller.js";
+import { OrderServicesController } from "@/controllers/order-services.controller.js";
+import { UnauthorizedError } from "@/errors/http-error.js";
+import { requireAuth } from "@/middlewares/require-auth.js";
+import { requireOrderOwner } from "@/middlewares/require-order-owner.js";
+import type { OrderOwnershipRepository } from "@/repositories/order-ownership.repository.js";
+import { createCateringOrdersRouter } from "@/routes/catering-orders.route.js";
+import { createOrderServicesRouter } from "@/routes/order-services.route.js";
+import type { AuthenticatedPrincipal } from "@/services/auth.service.js";
+import type { CateringOrdersUseCase } from "@/services/catering-orders.service.js";
+import type { OrderServicesUseCase } from "@/services/order-services.service.js";
+
+const TOKEN = "valid-test-token";
+
+const principal: AuthenticatedPrincipal = {
+    session_id: "1",
+    user: { id: "7", full_name: "Test User", email: "test@example.test" },
+    expires_at: new Date("2026-12-31T00:00:00.000Z"),
+};
+
+const authService = {
+    authenticate: async (token: string) => {
+        if (token !== TOKEN) {
+            throw new UnauthorizedError("INVALID_SESSION", "Sesi tidak valid atau sudah berakhir");
+        }
+        return principal;
+    },
+};
+
+function makeContext(ownedOrderIds: string[]) {
+    const listCalls: Array<{ query: unknown; ownerId: string }> = [];
+    const serviceCalls: string[] = [];
+    const ownershipCalls: string[] = [];
+
+    const ordersService: CateringOrdersUseCase = {
+        list: async (query, ownerId) => {
+            listCalls.push({ query, ownerId });
+            return { items: [], pagination: { page: 1, limit: 20, total: 0, total_pages: 0 } };
+        },
+    };
+    const servicesUseCase: OrderServicesUseCase = {
+        list: async (orderId) => {
+            serviceCalls.push(orderId);
+            return [makeOrderServiceRecord({ order_id: orderId })];
+        },
+        get: async (orderId, serviceId) =>
+            makeOrderServiceRecord({ id: serviceId, order_id: orderId }),
+        create: async (orderId) => makeOrderServiceRecord({ order_id: orderId }),
+        update: async (orderId, serviceId) =>
+            makeOrderServiceRecord({ id: serviceId, order_id: orderId }),
+        delete: async () => undefined,
+    };
+    const ownership: OrderOwnershipRepository = {
+        isOwnedBy: async (orderId, userId) => {
+            ownershipCalls.push(orderId);
+            return userId === principal.user.id && ownedOrderIds.includes(orderId);
+        },
+    };
+
+    const app = createApp({
+        authRouter: Router(),
+        usersRouter: Router(),
+        cateringOrdersRouter: createCateringOrdersRouter(
+            new CateringOrdersController(ordersService),
+        ),
+        orderServicesRouter: createOrderServicesRouter(
+            new OrderServicesController(servicesUseCase),
+        ),
+        checkDatabase: async () => undefined,
+        orderGuards: {
+            requireAuth: requireAuth(authService),
+            requireOrderOwner: requireOrderOwner(ownership),
+        },
+    });
+
+    return { app, listCalls, serviceCalls, ownershipCalls };
+}
+
+const bearer = `Bearer ${TOKEN}`;
+
+describe("Orders ownership guards", () => {
+    it("requires authentication for the order collection and its services", async () => {
+        const context = makeContext(["1"]);
+
+        const orders = await request(context.app).get("/api/v1/orders");
+        const services = await request(context.app).get("/api/v1/orders/1/services");
+
+        expect(orders.status).to.equal(401);
+        expect(orders.body.error.code).to.equal("AUTHENTICATION_REQUIRED");
+        expect(services.status).to.equal(401);
+        expect(context.listCalls).to.have.length(0);
+        expect(context.serviceCalls).to.have.length(0);
+        expect(context.ownershipCalls).to.have.length(0);
+    });
+
+    it("rejects an invalid Bearer token", async () => {
+        const context = makeContext(["1"]);
+
+        const response = await request(context.app)
+            .get("/api/v1/orders")
+            .set("Authorization", "Bearer wrong-token");
+
+        expect(response.status).to.equal(401);
+        expect(response.body.error.code).to.equal("INVALID_SESSION");
+        expect(context.listCalls).to.have.length(0);
+    });
+
+    it("lists orders scoped to the authenticated user", async () => {
+        const context = makeContext([]);
+
+        const response = await request(context.app)
+            .get("/api/v1/orders")
+            .set("Authorization", bearer);
+
+        expect(response.status).to.equal(200);
+        expect(context.listCalls).to.have.length(1);
+        expect(context.listCalls[0]?.ownerId).to.equal("7");
+    });
+
+    it("serves services of an order owned by the caller", async () => {
+        const context = makeContext(["1"]);
+
+        const response = await request(context.app)
+            .get("/api/v1/orders/1/services")
+            .set("Authorization", bearer);
+
+        expect(response.status).to.equal(200);
+        expect(context.serviceCalls).to.deep.equal(["1"]);
+    });
+
+    it("returns 404 for another user's order without calling the use case", async () => {
+        const context = makeContext(["1"]);
+
+        const response = await request(context.app)
+            .get("/api/v1/orders/2/services")
+            .set("Authorization", bearer);
+
+        expect(response.status).to.equal(404);
+        expect(response.body.error.code).to.equal("ORDER_NOT_FOUND");
+        expect(context.serviceCalls).to.have.length(0);
+    });
+
+    it("blocks writes to an order the caller does not own", async () => {
+        const context = makeContext(["1"]);
+
+        const response = await request(context.app)
+            .post("/api/v1/orders/2/services")
+            .set("Authorization", bearer)
+            .send({ service_date: "2026-12-01", meal_period: "siang", portion_count: 10 });
+
+        expect(response.status).to.equal(404);
+        expect(response.body.error.code).to.equal("ORDER_NOT_FOUND");
+    });
+
+    it("rejects a malformed order ID before the ownership lookup", async () => {
+        const context = makeContext(["1"]);
+
+        const response = await request(context.app)
+            .get("/api/v1/orders/abc/services")
+            .set("Authorization", bearer);
+
+        expect(response.status).to.equal(400);
+        expect(response.body.error.code).to.equal("VALIDATION_ERROR");
+        expect(context.ownershipCalls).to.have.length(0);
+    });
+
+    it("stays available in production for authenticated callers", async () => {
+        const previousNodeEnv = process.env.NODE_ENV;
+        process.env.NODE_ENV = "production";
+
+        try {
+            const context = makeContext(["1"]);
+
+            const anonymous = await request(context.app).get("/api/v1/orders");
+            const authenticated = await request(context.app)
+                .get("/api/v1/orders")
+                .set("Authorization", bearer);
+
+            expect(anonymous.status).to.equal(401);
+            expect(authenticated.status).to.equal(200);
+        } finally {
+            if (previousNodeEnv === undefined) {
+                delete process.env.NODE_ENV;
+            } else {
+                process.env.NODE_ENV = previousNodeEnv;
+            }
+        }
+    });
+});
