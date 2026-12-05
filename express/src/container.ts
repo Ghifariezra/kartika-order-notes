@@ -17,12 +17,13 @@ import { AuthService } from "@/services/auth.service.js";
 import { CateringOrdersService } from "@/services/catering-orders.service.js";
 import { OrderServicesService } from "@/services/order-services.service.js";
 import { UsersService } from "@/services/users.service.js";
+import { checkEmailDomain } from "@/utils/email-domain.js";
 
 /** Composition root: concrete infrastructure is constructed and injected in one place. */
 const database = new PostgresDatabase(pool);
 
 const authRepository = new PgAuthRepository(database);
-const authService = new AuthService(authRepository);
+const authService = new AuthService(authRepository, checkEmailDomain);
 const authController = new AuthController(authService);
 const authRouter = createAuthRouter(authController, authService);
 

@@ -6,7 +6,7 @@ import {
     AUTH_SESSION_TTL_MS,
     getAuthConfig,
 } from "@/configs/auth.config.js";
-import { UnauthorizedError } from "@/errors/http-error.js";
+import { UnauthorizedError, ValidationError } from "@/errors/http-error.js";
 import type {
     AuthenticatedPrincipal,
     AuthRepository,
@@ -15,6 +15,7 @@ import type {
 } from "@/repositories/auth.repository.js";
 import type { SignInInput, SignUpInput } from "@/schemas/services/auth/auth.schema.js";
 import { buildCreateUserRecord } from "@/services/user-record.factory.js";
+import type { EmailDomainChecker, EmailDomainStatus } from "@/utils/email-domain.js";
 import { hashPassword, passwordHashNeedsUpgrade, verifyPassword } from "@/utils/password.js";
 
 const DUMMY_PASSWORD_HASH = [
@@ -75,11 +76,27 @@ async function issueAccessToken(userId: string): Promise<IssuedAuthSession> {
     };
 }
 
+const EMAIL_DOMAIN_MESSAGES: Record<Exclude<EmailDomainStatus, "ok">, string> = {
+    disposable: "Email sementara (disposable) tidak diperbolehkan",
+    no_mail_server: "Domain email tidak dapat menerima email",
+};
+
 /** Authentication use cases. JWTs are returned only to the HTTP adapter for cookie delivery. */
 export class AuthService implements AuthUseCase {
-    constructor(private readonly repository: AuthRepository) {}
+    constructor(
+        private readonly repository: AuthRepository,
+        // Default permisif agar test lama (test@example.test) tetap jalan; container memasang checker asli.
+        private readonly checkEmailDomain: EmailDomainChecker = async () => "ok",
+    ) {}
 
     async signUp(input: SignUpInput): Promise<AuthResult> {
+        const domainStatus = await this.checkEmailDomain(input.email);
+        if (domainStatus !== "ok") {
+            throw new ValidationError([
+                { field: "email", message: EMAIL_DOMAIN_MESSAGES[domainStatus] },
+            ]);
+        }
+
         const userRecord = await buildCreateUserRecord(input);
         const created = await this.repository.createAccountWithSession(userRecord, (user) =>
             issueAccessToken(user.id),
