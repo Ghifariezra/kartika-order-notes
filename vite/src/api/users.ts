@@ -23,6 +23,13 @@ export interface CreateUserInput {
   password: string
 }
 
+export interface UpdateUserInput {
+  full_name?: string
+  email?: string
+  password?: string
+  is_active?: boolean
+}
+
 export function listUsers(query: ListUsersQuery = {}): Promise<PaginatedResult<UserRecord>> {
   const params: QueryParams = {
     q: query.q,
@@ -42,6 +49,14 @@ export function getUser(userId: string): Promise<UserRecord> {
 export function createUser(input: CreateUserInput): Promise<UserRecord> {
   return apiRequest<UserRecord>('/users', {
     method: 'POST',
+    body: JSON.stringify(input),
+    requiresAuth: true,
+  })
+}
+
+export function updateUser(userId: string, input: UpdateUserInput): Promise<UserRecord> {
+  return apiRequest<UserRecord>(`/users/${encodeURIComponent(userId)}`, {
+    method: 'PATCH',
     body: JSON.stringify(input),
     requiresAuth: true,
   })

@@ -1,3 +1,4 @@
+import { RefreshCw } from 'lucide-react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -7,11 +8,11 @@ import { useAuthStore } from '@/features/auth/auth.store'
 
 function SessionLoading() {
   return (
-    <main className="grid min-h-screen place-items-center bg-background px-6">
+    <main className="grid min-h-dvh place-items-center bg-background px-6">
       <div aria-label="Memeriksa sesi" className="w-full max-w-sm space-y-3" role="status">
-        <Skeleton className="mx-auto h-6 w-36" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="mx-auto h-9 w-9 rounded-xl" />
+        <Skeleton className="mx-auto h-5 w-40" />
+        <Skeleton className="h-24 w-full rounded-2xl" />
       </div>
     </main>
   )
@@ -27,19 +28,29 @@ export function ProtectedRoute() {
 
   if (status === 'error') {
     return (
-      <main className="grid min-h-screen place-items-center bg-background px-6">
+      <main className="grid min-h-dvh place-items-center bg-background px-4 py-8">
         <Card className="w-full max-w-md">
           <CardHeader>
-            <CardTitle>Sesi belum dapat diverifikasi</CardTitle>
-            <CardDescription>Periksa koneksi API lalu coba lagi.</CardDescription>
+            <CardTitle className="text-balance">Sesi belum dapat diverifikasi</CardTitle>
+            <CardDescription className="text-pretty">
+              Pastikan server backend aktif dan dapat dihubungi, lalu coba muat ulang.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <Alert variant="destructive">
-              <AlertTitle>Verifikasi sesi gagal</AlertTitle>
-              <AlertDescription>{error ?? 'Periksa koneksi API lalu coba lagi.'}</AlertDescription>
+              <AlertTitle>Koneksi API bermasalah</AlertTitle>
+              <AlertDescription className="text-pretty">
+                {error ?? 'Periksa koneksi API lalu coba lagi.'}
+              </AlertDescription>
             </Alert>
-            <Button onClick={() => void initialize()} type="button">
-              Coba lagi
+            <Button
+              className="h-11 w-full"
+              onClick={() => void initialize()}
+              size="lg"
+              type="button"
+            >
+              <RefreshCw aria-hidden="true" />
+              <span>Coba lagi</span>
             </Button>
           </CardContent>
         </Card>

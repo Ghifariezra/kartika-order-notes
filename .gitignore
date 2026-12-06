@@ -1,4 +1,4 @@
-﻿node_modules/
+node_modules/
 .venv/
 __pycache__/
 *.pyc
@@ -15,3 +15,5 @@ Thumbs.db
 codebase-dump.txt
 *.log
 data/real/
+AGENTS.md
+capstone/

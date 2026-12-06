@@ -1,37 +1,73 @@
-import { type FormEvent, useEffect, useState } from 'react'
+import {
+  Calendar,
+  Clock,
+  Filter,
+  MapPin,
+  MessageSquarePlus,
+  RotateCcw,
+  Search,
+  Utensils,
+} from 'lucide-react'
+import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { type CateringOrder, listCateringOrders, type PaginatedResult } from '@/api/orders'
+import type { OrderService } from '@/api/order-services'
+import {
+  type CateringOrder,
+  listCateringOrders,
+  type PaginatedResult,
+  type SourceChannel,
+} from '@/api/orders'
+import { MealPeriodBadge, SourceChannelBadge } from '@/components/orders/order-badges'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Pagination, PaginationContent, PaginationItem } from '@/components/ui/pagination'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getApiErrorMessage } from '@/lib/api-error'
+import {
+  formatDateLongId,
+  formatDateShortId,
+  formatRupiah,
+  getMealPeriodAccentClass,
+  getServingStyleLabel,
+  MEAL_PERIOD_ORDER,
+} from '@/lib/formatters'
+import { cn } from '@/lib/utils'
 
-function formatCurrency(value: string | null): string {
-  if (value === null) return 'Belum ditentukan'
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(Number(value))
+interface FlattenedScheduleEntry {
+  order: CateringOrder
+  service: OrderService
 }
 
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date(value))
+interface ActiveFilters {
+  q: string
+  sourceChannel: SourceChannel | ''
+  dateFrom: string
+  dateTo: string
 }
 
 export function OrdersPage() {
   const [searchInput, setSearchInput] = useState('')
-  const [activeSearch, setActiveSearch] = useState('')
+  const [channelInput, setChannelInput] = useState<SourceChannel | ''>('')
+  const [dateFromInput, setDateFromInput] = useState('')
+  const [dateToInput, setDateToInput] = useState('')
+  const [filterError, setFilterError] = useState('')
+  const [showFilters, setShowFilters] = useState(false)
+
+  const [filters, setFilters] = useState<ActiveFilters>({
+    q: '',
+    sourceChannel: '',
+    dateFrom: '',
+    dateTo: '',
+  })
   const [page, setPage] = useState(1)
+  const [viewMode, setViewMode] = useState<'schedule' | 'orders'>('schedule')
   const [result, setResult] = useState<PaginatedResult<CateringOrder> | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
@@ -40,7 +76,15 @@ export function OrdersPage() {
     let active = true
     setIsLoading(true)
     setError('')
-    void listCateringOrders({ q: activeSearch || undefined, page, limit: 10 })
+
+    void listCateringOrders({
+      q: filters.q || undefined,
+      source_channel: filters.sourceChannel || undefined,
+      date_from: filters.dateFrom || undefined,
+      date_to: filters.dateTo || undefined,
+      page,
+      limit: 20,
+    })
       .then((data) => {
         if (active) setResult(data)
       })
@@ -50,114 +94,436 @@ export function OrdersPage() {
       .finally(() => {
         if (active) setIsLoading(false)
       })
+
     return () => {
       active = false
     }
-  }, [activeSearch, page])
+  }, [filters, page])
 
-  function handleSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  const activeFilterCount =
+    (filters.sourceChannel ? 1 : 0) + (filters.dateFrom ? 1 : 0) + (filters.dateTo ? 1 : 0)
+  const hasAnyFilter = Boolean(filters.q) || activeFilterCount > 0
+
+  function applyFilters(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault()
+    if (dateFromInput && dateToInput && dateFromInput > dateToInput) {
+      setFilterError('Tanggal mulai tidak boleh setelah tanggal akhir.')
+      return
+    }
+    setFilterError('')
     setPage(1)
-    setActiveSearch(searchInput.trim())
+    setFilters({
+      q: searchInput.trim(),
+      sourceChannel: channelInput,
+      dateFrom: dateFromInput,
+      dateTo: dateToInput,
+    })
   }
 
+  function resetFilters() {
+    setSearchInput('')
+    setChannelInput('')
+    setDateFromInput('')
+    setDateToInput('')
+    setFilterError('')
+    setPage(1)
+    setFilters({ q: '', sourceChannel: '', dateFrom: '', dateTo: '' })
+  }
+
+  const groupedSchedules = useMemo(() => {
+    const items = result?.items ?? []
+    const flattened: FlattenedScheduleEntry[] = []
+
+    for (const order of items) {
+      for (const service of order.services) {
+        flattened.push({ order, service })
+      }
+    }
+
+    flattened.sort((a, b) => {
+      if (a.service.service_date !== b.service.service_date) {
+        return a.service.service_date < b.service.service_date ? -1 : 1
+      }
+      const periodDiff =
+        MEAL_PERIOD_ORDER[a.service.meal_period] - MEAL_PERIOD_ORDER[b.service.meal_period]
+      if (periodDiff !== 0) return periodDiff
+      return a.service.id.localeCompare(b.service.id, undefined, { numeric: true })
+    })
+
+    const groups = new Map<string, FlattenedScheduleEntry[]>()
+    for (const entry of flattened) {
+      const existing = groups.get(entry.service.service_date) ?? []
+      existing.push(entry)
+      groups.set(entry.service.service_date, existing)
+    }
+
+    return Array.from(groups.entries())
+  }, [result])
+
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold tracking-[0.16em] text-muted-foreground">
-            OPERASIONAL
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Pesanan</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Daftar pesanan katering dan jadwal layanan.
+    <section className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <p className="text-xs font-semibold uppercase text-primary">Operasional Harian</p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-balance text-2xl font-semibold sm:text-3xl">Daftar Pesanan</h1>
+            <Badge className="tabular-nums" variant="outline">
+              {result?.pagination.total ?? 0} pesanan
+            </Badge>
+          </div>
+          <p className="text-pretty text-sm text-muted-foreground">
+            Urut tanggal dan jadwal makan (Pagi, Siang, Malam) agar menu dapur tidak tertukar.
           </p>
         </div>
-        <Badge className="h-auto px-3 py-1.5" variant="outline">
-          {result?.pagination.total ?? 0} pesanan
-        </Badge>
+
+        <Button
+          className="h-11 w-full sm:w-auto"
+          nativeButton={false}
+          render={<Link to="/orders/new" />}
+          size="lg"
+        >
+          <MessageSquarePlus aria-hidden="true" />
+          <span>Catat dari Chat</span>
+        </Button>
       </div>
 
       <Card className="py-0">
-        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row">
-          <form className="flex w-full flex-col gap-3 sm:flex-row" onSubmit={handleSearch}>
-            <Input
-              aria-label="Cari pesanan"
-              className="h-10 flex-1 bg-background"
-              onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="Cari acara, alamat, atau menu..."
-              value={searchInput}
-            />
-            <Button className="h-10" size="lg" type="submit">
-              Cari pesanan
-            </Button>
+        <CardContent className="space-y-3 p-4">
+          <form className="space-y-3" onSubmit={applyFilters}>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="relative min-w-0 flex-1">
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  aria-label="Cari pesanan"
+                  className="h-11 bg-background pl-9"
+                  onChange={(event) => setSearchInput(event.target.value)}
+                  placeholder="Cari acara, menu, atau alamat..."
+                  value={searchInput}
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  aria-expanded={showFilters}
+                  className="h-11 flex-1 sm:flex-none"
+                  onClick={() => setShowFilters((value) => !value)}
+                  size="lg"
+                  type="button"
+                  variant="outline"
+                >
+                  <Filter aria-hidden="true" />
+                  <span>Filter</span>
+                  {activeFilterCount > 0 ? (
+                    <Badge className="ml-0.5 tabular-nums" variant="secondary">
+                      {activeFilterCount}
+                    </Badge>
+                  ) : null}
+                </Button>
+                <Button className="h-11 flex-1 sm:flex-none" size="lg" type="submit">
+                  Cari
+                </Button>
+              </div>
+            </div>
+
+            {showFilters ? (
+              <div className="grid gap-3 border-t pt-3 sm:grid-cols-3">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="filter-channel">Kanal pesanan</Label>
+                  <NativeSelect
+                    className="w-full"
+                    id="filter-channel"
+                    onChange={(event) => setChannelInput(event.target.value as SourceChannel | '')}
+                    value={channelInput}
+                  >
+                    <NativeSelectOption value="">Semua kanal</NativeSelectOption>
+                    <NativeSelectOption value="whatsapp">WhatsApp</NativeSelectOption>
+                    <NativeSelectOption value="tiktok">TikTok</NativeSelectOption>
+                    <NativeSelectOption value="langsung">Langsung</NativeSelectOption>
+                    <NativeSelectOption value="lainnya">Lainnya</NativeSelectOption>
+                  </NativeSelect>
+                </div>
+
+                <div className="grid gap-1.5">
+                  <Label htmlFor="filter-date-from">Dari tanggal</Label>
+                  <Input
+                    className="h-10 bg-background tabular-nums"
+                    id="filter-date-from"
+                    onChange={(event) => setDateFromInput(event.target.value)}
+                    type="date"
+                    value={dateFromInput}
+                  />
+                </div>
+
+                <div className="grid gap-1.5">
+                  <Label htmlFor="filter-date-to">Sampai tanggal</Label>
+                  <Input
+                    className="h-10 bg-background tabular-nums"
+                    id="filter-date-to"
+                    onChange={(event) => setDateToInput(event.target.value)}
+                    type="date"
+                    value={dateToInput}
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-3">
+                  {filterError ? (
+                    <p className="text-xs text-destructive" role="alert">
+                      {filterError}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Filter tanggal memeriksa tanggal jadwal makan.
+                    </p>
+                  )}
+                  <Button onClick={resetFilters} size="sm" type="button" variant="ghost">
+                    <RotateCcw aria-hidden="true" />
+                    <span>Reset filter</span>
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </form>
         </CardContent>
       </Card>
 
       {error ? (
         <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription className="text-pretty">{error}</AlertDescription>
         </Alert>
       ) : null}
+
       {isLoading ? (
         <div aria-label="Memuat pesanan" className="space-y-3" role="status">
-          <Skeleton className="h-36 w-full" />
-          <Skeleton className="h-36 w-full" />
+          <Skeleton className="h-32 w-full rounded-2xl" />
+          <Skeleton className="h-32 w-full rounded-2xl" />
+          <Skeleton className="h-32 w-full rounded-2xl" />
         </div>
       ) : null}
+
       {!isLoading && !error && result?.items.length === 0 ? (
         <Card>
-          <CardContent className="py-8">
+          <CardContent className="py-10">
             <Empty>
               <EmptyHeader>
-                <EmptyTitle>Belum ada pesanan</EmptyTitle>
-                <EmptyDescription>Tidak ada data yang cocok dengan pencarian ini.</EmptyDescription>
+                <EmptyTitle>
+                  {hasAnyFilter ? 'Pesanan tidak ditemukan' : 'Belum ada pesanan'}
+                </EmptyTitle>
+                <EmptyDescription className="text-pretty">
+                  {hasAnyFilter
+                    ? 'Tidak ada pesanan yang cocok dengan kata kunci atau filter tanggal saat ini.'
+                    : 'Pesanan yang dicatat dari chat maupun formulir manual akan muncul di sini.'}
+                </EmptyDescription>
               </EmptyHeader>
+              {hasAnyFilter ? (
+                <Button onClick={resetFilters} size="lg" type="button" variant="outline">
+                  <RotateCcw aria-hidden="true" />
+                  <span>Reset pencarian</span>
+                </Button>
+              ) : (
+                <Button nativeButton={false} render={<Link to="/orders/new" />} size="lg">
+                  <MessageSquarePlus aria-hidden="true" />
+                  <span>Catat pesanan pertama</span>
+                </Button>
+              )}
             </Empty>
           </CardContent>
         </Card>
       ) : null}
 
       {!isLoading && result && result.items.length > 0 ? (
-        <div className="space-y-3">
-          {result.items.map((order) => (
-            <Card className="py-0" key={order.id}>
-              <CardContent className="space-y-4 p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold tracking-wide text-muted-foreground">
-                      ORDER #{order.id}
-                    </p>
-                    <h2 className="mt-1 truncate text-lg font-semibold">
-                      {order.event_label || 'Pesanan tanpa label acara'}
-                    </h2>
-                    <p className="mt-1 text-sm text-muted-foreground">{order.delivery_address}</p>
-                  </div>
-                  <Badge className="h-auto capitalize" variant="secondary">
-                    {order.source_channel ?? 'Sumber tidak diketahui'}
-                  </Badge>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-                  <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
-                    <span>{order.services.length} jadwal layanan</span>
-                    <span>{formatCurrency(order.total_amount)}</span>
-                    <span>Dibuat {formatDate(order.created_at)}</span>
-                  </div>
-                  <Button
-                    nativeButton={false}
-                    render={<Link to={`/orders/${encodeURIComponent(order.id)}/services`} />}
-                    size="lg"
-                    variant="outline"
-                  >
-                    Lihat jadwal
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-          <Pagination className="mx-0 justify-between">
-            <p className="text-xs text-muted-foreground">
+        <div className="space-y-4">
+          <Tabs
+            onValueChange={(value) => setViewMode(value as 'schedule' | 'orders')}
+            value={viewMode}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <TabsList className="grid w-full grid-cols-2 sm:w-auto">
+                <TabsTrigger value="schedule">Jadwal Dapur</TabsTrigger>
+                <TabsTrigger value="orders">Per Pesanan</TabsTrigger>
+              </TabsList>
+              {hasAnyFilter ? (
+                <Button onClick={resetFilters} size="sm" type="button" variant="ghost">
+                  <RotateCcw aria-hidden="true" />
+                  <span>Reset pencarian</span>
+                </Button>
+              ) : null}
+            </div>
+
+            <TabsContent className="mt-4 space-y-6" value="schedule">
+              {groupedSchedules.length === 0 ? (
+                <Card>
+                  <CardContent className="py-8">
+                    <Empty>
+                      <EmptyHeader>
+                        <EmptyTitle>Belum ada jadwal makan</EmptyTitle>
+                        <EmptyDescription>
+                          Pesanan tersedia pada tab Per Pesanan, tetapi belum memiliki jadwal makan.
+                        </EmptyDescription>
+                      </EmptyHeader>
+                      <Button
+                        onClick={() => setViewMode('orders')}
+                        size="lg"
+                        type="button"
+                        variant="outline"
+                      >
+                        Lihat tab Per Pesanan
+                      </Button>
+                    </Empty>
+                  </CardContent>
+                </Card>
+              ) : (
+                groupedSchedules.map(([serviceDate, entries]) => (
+                  <section className="space-y-2.5" key={serviceDate}>
+                    <div className="flex items-center justify-between gap-2 px-1">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                        <Calendar aria-hidden="true" className="size-4 text-primary" />
+                        <h2 className="tabular-nums">{formatDateLongId(serviceDate)}</h2>
+                      </div>
+                      <Badge className="tabular-nums" variant="secondary">
+                        {entries.length} jadwal
+                      </Badge>
+                    </div>
+
+                    <div className="space-y-3">
+                      {entries.map(({ order, service }) => (
+                        <Card
+                          className={cn(
+                            'py-0 transition-shadow hover:shadow-md',
+                            getMealPeriodAccentClass(service.meal_period),
+                          )}
+                          key={service.id}
+                        >
+                          <CardContent className="space-y-3 p-4 sm:p-5">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <MealPeriodBadge period={service.meal_period} />
+                                {service.ready_time ? (
+                                  <Badge className="gap-1 tabular-nums" variant="outline">
+                                    <Clock aria-hidden="true" className="size-3" />
+                                    <span>Siap {service.ready_time}</span>
+                                  </Badge>
+                                ) : null}
+                              </div>
+                              <Badge className="tabular-nums font-semibold" variant="secondary">
+                                {service.portion_count.toLocaleString('id-ID')} porsi
+                              </Badge>
+                            </div>
+
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h3 className="text-base font-semibold">
+                                  {order.event_label || `Pesanan #${order.id}`}
+                                </h3>
+                                <span className="text-xs font-medium text-muted-foreground">
+                                  {getServingStyleLabel(service.serving_style)}
+                                  {service.package_name ? ` · ${service.package_name}` : ''}
+                                </span>
+                              </div>
+                              <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
+                                <MapPin
+                                  aria-hidden="true"
+                                  className="mt-0.5 size-4 shrink-0 text-muted-foreground/80"
+                                />
+                                <span className="text-pretty">{order.delivery_address}</span>
+                              </p>
+                            </div>
+
+                            {service.menu_items.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5 border-t pt-3">
+                                {service.menu_items.map((item) => (
+                                  <Badge
+                                    className="h-auto py-1 font-normal"
+                                    key={item.id}
+                                    variant="outline"
+                                  >
+                                    <Utensils aria-hidden="true" className="size-3 text-primary" />
+                                    <span>
+                                      {item.item_name}
+                                      {item.quantity
+                                        ? ` (${item.quantity} ${item.quantity_unit ?? ''})`.trimEnd()
+                                        : ''}
+                                    </span>
+                                  </Badge>
+                                ))}
+                              </div>
+                            ) : null}
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                              <SourceChannelBadge channel={order.source_channel} />
+                              <Button
+                                nativeButton={false}
+                                render={
+                                  <Link to={`/orders/${encodeURIComponent(order.id)}/services`} />
+                                }
+                                size="sm"
+                                variant="outline"
+                              >
+                                Kelola jadwal
+                              </Button>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  </section>
+                ))
+              )}
+            </TabsContent>
+
+            <TabsContent className="mt-4 space-y-3" value="orders">
+              {result.items.map((order) => {
+                const totalPortions = order.services.reduce(
+                  (sum, service) => sum + service.portion_count,
+                  0,
+                )
+
+                return (
+                  <Card className="py-0" key={order.id}>
+                    <CardContent className="space-y-3 p-4 sm:p-5">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 space-y-1">
+                          <p className="text-xs font-medium text-muted-foreground tabular-nums">
+                            ORDER #{order.id} · Dibuat {formatDateShortId(order.created_at)}
+                          </p>
+                          <h2 className="truncate text-lg font-semibold">
+                            {order.event_label || 'Pesanan tanpa label acara'}
+                          </h2>
+                          <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
+                            <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                            <span className="text-pretty">{order.delivery_address}</span>
+                          </p>
+                        </div>
+                        <SourceChannelBadge channel={order.source_channel} />
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums">
+                          <span>{order.services.length} jadwal</span>
+                          <span>{totalPortions.toLocaleString('id-ID')} total porsi</span>
+                          <span className="font-semibold text-foreground">
+                            {formatRupiah(order.total_amount)}
+                          </span>
+                        </div>
+                        <Button
+                          className="h-10 w-full sm:w-auto"
+                          nativeButton={false}
+                          render={<Link to={`/orders/${encodeURIComponent(order.id)}/services`} />}
+                          variant="outline"
+                        >
+                          Kelola jadwal
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              })}
+            </TabsContent>
+          </Tabs>
+
+          <Pagination className="mx-0 justify-between pt-2">
+            <p className="text-xs text-muted-foreground tabular-nums">
               Halaman {result.pagination.page} dari {Math.max(result.pagination.total_pages, 1)}
             </p>
             <PaginationContent>
