@@ -1,10 +1,13 @@
-import { createHashRouter, Navigate } from 'react-router-dom'
+import { createHashRouter, Link, Navigate } from 'react-router-dom'
 import { GuestOnlyRoute, ProtectedRoute } from '@/components/auth/protected-route'
 import { AppLayout } from '@/components/layouts/app-layout'
+import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/features/auth/auth.store'
 import { SignInPage, SignUpPage } from '@/features/auth/auth-pages'
+import { OrderCreatePage } from '@/features/orders/order-create-page'
 import { OrderServicesPage } from '@/features/orders/order-services-page'
 import { OrdersPage } from '@/features/orders/orders-page'
+import { RecapPage } from '@/features/recap/recap-page'
 import { UserCreatePage } from '@/features/users/user-create-page'
 import { UserDetailPage } from '@/features/users/user-detail-page'
 import { UsersPage } from '@/features/users/users-page'
@@ -17,17 +20,18 @@ function HomeRedirect() {
 
 function NotFoundPage() {
   return (
-    <main className="grid min-h-screen place-items-center bg-background px-6 text-center">
-      <div>
-        <p className="text-xs font-semibold tracking-[0.16em] text-muted-foreground">404</p>
-        <h1 className="mt-2 text-2xl font-semibold">Halaman tidak ditemukan</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Alamat yang dibuka tidak tersedia.</p>
-        <a
-          className="mt-5 inline-flex h-10 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
-          href="#/"
-        >
-          Kembali ke awal
-        </a>
+    <main className="grid min-h-dvh place-items-center bg-background px-6 text-center">
+      <div className="space-y-3">
+        <p className="text-xs font-semibold uppercase text-primary tabular-nums">404</p>
+        <h1 className="text-balance text-2xl font-semibold">Halaman tidak ditemukan</h1>
+        <p className="text-pretty text-sm text-muted-foreground">
+          Alamat yang dibuka tidak tersedia di workspace Masakan Kartika.
+        </p>
+        <div className="pt-2">
+          <Button className="h-11" nativeButton={false} render={<Link to="/" />} size="lg">
+            Kembali ke awal
+          </Button>
+        </div>
       </div>
     </main>
   )
@@ -49,7 +53,9 @@ export const router = createHashRouter([
         element: <AppLayout />,
         children: [
           { path: '/orders', element: <OrdersPage /> },
+          { path: '/orders/new', element: <OrderCreatePage /> },
           { path: '/orders/:orderId/services', element: <OrderServicesPage /> },
+          { path: '/recap', element: <RecapPage /> },
           { path: '/users', element: <UsersPage /> },
           { path: '/users/new', element: <UserCreatePage /> },
           { path: '/users/:userId', element: <UserDetailPage /> },
