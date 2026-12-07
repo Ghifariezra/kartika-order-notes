@@ -123,6 +123,13 @@ describe("PgCateringOrdersRepository.create (PostgreSQL integration)", function 
                AND s.created_at > now() - interval '1 minute'`,
         );
         expect(orphanServices.rows).to.have.length(0);
+
+        const orphanMenus = await query(
+            `SELECT 1 FROM order_menu_items m
+             LEFT JOIN order_services s ON s.id = m.service_id
+             WHERE s.id IS NULL AND m.created_at > now() - interval '1 minute'`,
+        );
+        expect(orphanMenus.rows).to.have.length(0);
     });
 
     it("findById hanya mengembalikan order milik user tersebut", async () => {
