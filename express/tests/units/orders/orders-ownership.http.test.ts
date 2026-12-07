@@ -42,6 +42,18 @@ function makeContext(ownedOrderIds: string[]) {
             listCalls.push({ query, ownerId });
             return { items: [], pagination: { page: 1, limit: 20, total: 0, total_pages: 0 } };
         },
+        create: async (input, ownerId) => ({
+            id: "1",
+            user_id: ownerId,
+            event_label: input.event_label,
+            source_channel: input.source_channel,
+            delivery_address: input.delivery_address,
+            total_amount: null,
+            notes: input.notes,
+            created_at: new Date("2026-12-01T00:00:00.000Z"),
+            updated_at: new Date("2026-12-01T00:00:00.000Z"),
+            services: [],
+        }),
     };
     const servicesUseCase: OrderServicesUseCase = {
         list: async (orderId) => {
