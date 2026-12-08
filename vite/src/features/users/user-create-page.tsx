@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { createUser } from '@/api/users'
@@ -31,44 +32,53 @@ export function UserCreatePage() {
   }
 
   return (
-    <section className="mx-auto max-w-2xl space-y-6">
-      <Button nativeButton={false} render={<Link to="/users" />} size="sm" variant="ghost">
-        ← Kembali ke pengguna
-      </Button>
+    <section className="mx-auto max-w-xl space-y-5">
       <div>
-        <p className="text-xs font-semibold tracking-[0.16em] text-muted-foreground">
-          MANAJEMEN AKUN
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Tambah pengguna</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Buat akun baru untuk workspace.</p>
+        <Button nativeButton={false} render={<Link to="/users" />} size="sm" variant="ghost">
+          <ArrowLeft aria-hidden="true" />
+          <span>Kembali ke pengguna</span>
+        </Button>
       </div>
+
+      <div className="space-y-1">
+        <p className="text-xs font-semibold uppercase text-primary">Manajemen Akun</p>
+        <h1 className="text-balance text-2xl font-semibold sm:text-3xl">Tambah pengguna</h1>
+        <p className="text-pretty text-sm text-muted-foreground">
+          Buat akun baru untuk mengakses workspace pencatatan pesanan.
+        </p>
+      </div>
+
       <Card className="py-0">
-        <CardContent className="p-5 md:p-7">
-          <form className="grid gap-5" onSubmit={(event) => void handleSubmit(event)}>
-            <div className="grid gap-2">
+        <CardContent className="p-5 sm:p-6">
+          <form className="grid gap-4" onSubmit={(event) => void handleSubmit(event)}>
+            <div className="grid gap-1.5">
               <Label htmlFor="user-name">Nama lengkap</Label>
               <Input
                 className="h-11 bg-background"
                 id="user-name"
                 maxLength={120}
                 onChange={(event) => setFullName(event.target.value)}
+                placeholder="Nama lengkap"
                 required
                 value={fullName}
               />
             </div>
-            <div className="grid gap-2">
+
+            <div className="grid gap-1.5">
               <Label htmlFor="user-email">Email</Label>
               <Input
                 autoComplete="email"
                 className="h-11 bg-background"
                 id="user-email"
                 onChange={(event) => setEmail(event.target.value)}
+                placeholder="nama@contoh.com"
                 required
                 type="email"
                 value={email}
               />
             </div>
-            <div className="grid gap-2">
+
+            <div className="grid gap-1.5">
               <Label htmlFor="user-password">Kata sandi awal</Label>
               <Input
                 autoComplete="new-password"
@@ -77,22 +87,30 @@ export function UserCreatePage() {
                 maxLength={128}
                 minLength={12}
                 onChange={(event) => setPassword(event.target.value)}
+                placeholder="Minimal 12 karakter"
                 required
                 type="password"
                 value={password}
               />
               <p className="text-xs text-muted-foreground">Minimal 12 karakter.</p>
             </div>
+
             {error ? (
               <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
+                <AlertDescription className="text-pretty">{error}</AlertDescription>
               </Alert>
             ) : null}
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button nativeButton={false} render={<Link to="/users" />} variant="outline">
+
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+              <Button
+                className="h-11"
+                nativeButton={false}
+                render={<Link to="/users" />}
+                variant="outline"
+              >
                 Batal
               </Button>
-              <Button disabled={isSubmitting} type="submit">
+              <Button className="h-11" disabled={isSubmitting} type="submit">
                 {isSubmitting ? 'Menyimpan...' : 'Simpan pengguna'}
               </Button>
             </div>

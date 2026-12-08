@@ -6,38 +6,49 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --success: oklch(0.54 0.13 162);
-  --success-muted: oklch(0.96 0.025 162);
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --success: oklch(0.52 0.14 155);
+  --success-muted: oklch(0.95 0.03 155);
+  --warning: oklch(0.56 0.14 68);
+  --warning-muted: oklch(0.96 0.04 75);
+  --meal-pagi: oklch(0.52 0.14 68);
+  --meal-pagi-muted: oklch(0.96 0.045 78);
+  --meal-siang: oklch(0.48 0.13 235);
+  --meal-siang-muted: oklch(0.95 0.03 230);
+  --meal-malam: oklch(0.45 0.14 275);
+  --meal-malam-muted: oklch(0.95 0.03 275);
+
+  --background: oklch(0.985 0.004 80);
+  --foreground: oklch(0.19 0.015 45);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.19 0.015 45);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --popover-foreground: oklch(0.19 0.015 45);
+  --primary: oklch(0.47 0.14 36);
+  --primary-foreground: oklch(0.985 0.004 80);
+  --secondary: oklch(0.955 0.008 75);
+  --secondary-foreground: oklch(0.24 0.015 45);
+  --muted: oklch(0.95 0.007 75);
+  --muted-foreground: oklch(0.48 0.015 45);
+  --accent: oklch(0.945 0.014 65);
+  --accent-foreground: oklch(0.22 0.015 45);
+  --destructive: oklch(0.55 0.22 27);
+  --border: oklch(0.905 0.008 75);
+  --input: oklch(0.89 0.01 75);
+  --ring: oklch(0.52 0.14 36);
+  --chart-1: oklch(0.68 0.16 68);
+  --chart-2: oklch(0.58 0.14 235);
+  --chart-3: oklch(0.52 0.14 275);
+  --chart-4: oklch(0.54 0.14 155);
+  --chart-5: oklch(0.47 0.14 36);
+  --radius: 0.75rem;
+  --sidebar: oklch(0.995 0.002 80);
+  --sidebar-foreground: oklch(0.19 0.015 45);
+  --sidebar-primary: oklch(0.47 0.14 36);
+  --sidebar-primary-foreground: oklch(0.985 0.004 80);
+  --sidebar-accent: oklch(0.955 0.012 65);
+  --sidebar-accent-foreground: oklch(0.22 0.015 45);
+  --sidebar-border: oklch(0.91 0.008 75);
+  --sidebar-ring: oklch(0.52 0.14 36);
 }
 
 @theme inline {
@@ -73,52 +84,64 @@
   --color-card-foreground: var(--card-foreground);
   --color-success: var(--success);
   --color-success-muted: var(--success-muted);
+  --color-warning: var(--warning);
+  --color-warning-muted: var(--warning-muted);
+  --color-meal-pagi: var(--meal-pagi);
+  --color-meal-pagi-muted: var(--meal-pagi-muted);
+  --color-meal-siang: var(--meal-siang);
+  --color-meal-siang-muted: var(--meal-siang-muted);
+  --color-meal-malam: var(--meal-malam);
+  --color-meal-malam-muted: var(--meal-malam-muted);
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-xl: calc(var(--radius) * 1.3);
+  --radius-2xl: calc(var(--radius) * 1.6);
+  --radius-3xl: calc(var(--radius) * 2);
+  --radius-4xl: calc(var(--radius) * 2.4);
 }
 
 .dark {
-  --success: oklch(0.72 0.13 162);
-  --success-muted: oklch(0.28 0.05 162);
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --success: oklch(0.72 0.13 155);
+  --success-muted: oklch(0.28 0.05 155);
+  --warning: oklch(0.76 0.14 70);
+  --warning-muted: oklch(0.29 0.06 70);
+  --meal-pagi: oklch(0.78 0.14 75);
+  --meal-pagi-muted: oklch(0.28 0.05 70);
+  --meal-siang: oklch(0.76 0.13 230);
+  --meal-siang-muted: oklch(0.27 0.05 230);
+  --meal-malam: oklch(0.75 0.14 275);
+  --meal-malam-muted: oklch(0.27 0.06 275);
+
+  --background: oklch(0.15 0.01 45);
+  --foreground: oklch(0.97 0.005 80);
+  --card: oklch(0.205 0.01 45);
+  --card-foreground: oklch(0.97 0.005 80);
+  --popover: oklch(0.205 0.01 45);
+  --popover-foreground: oklch(0.97 0.005 80);
+  --primary: oklch(0.71 0.14 38);
+  --primary-foreground: oklch(0.16 0.01 45);
+  --secondary: oklch(0.27 0.01 45);
+  --secondary-foreground: oklch(0.97 0.005 80);
+  --muted: oklch(0.27 0.01 45);
+  --muted-foreground: oklch(0.72 0.01 60);
+  --accent: oklch(0.28 0.02 45);
+  --accent-foreground: oklch(0.97 0.005 80);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.71 0.14 38);
+  --sidebar: oklch(0.19 0.01 45);
+  --sidebar-foreground: oklch(0.97 0.005 80);
+  --sidebar-primary: oklch(0.71 0.14 38);
+  --sidebar-primary-foreground: oklch(0.16 0.01 45);
+  --sidebar-accent: oklch(0.27 0.01 45);
+  --sidebar-accent-foreground: oklch(0.97 0.005 80);
+  --sidebar-border: oklch(1 0 0 / 12%);
+  --sidebar-ring: oklch(0.71 0.14 38);
 }
 
 @layer base {
@@ -135,7 +158,7 @@
   }
 
   body {
-    @apply min-h-screen bg-background text-foreground;
+    @apply min-h-dvh bg-background text-foreground;
     min-width: 320px;
     margin: 0;
   }
@@ -150,415 +173,10 @@
   button:focus-visible,
   a:focus-visible {
     outline: 3px solid color-mix(in srgb, var(--ring) 45%, transparent);
-    outline-offset: 3px;
+    outline-offset: 2px;
   }
 
   #root {
-    min-height: 100vh;
-  }
-}
-
-@layer components {
-  .app-shell {
-    width: min(100% - 48px, 920px);
-    margin: 0 auto;
-    padding: 28px 0 36px;
-  }
-
-  .topbar,
-  .brand,
-  .panel-heading,
-  .lookup-controls,
-  .results-heading,
-  .service-card-header,
-  .menu-heading,
-  .footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .topbar {
-    min-height: 42px;
-    gap: 16px;
-  }
-
-  .brand {
-    justify-content: flex-start;
-    gap: 10px;
-    color: var(--foreground);
-    font-size: 14px;
-    font-weight: 750;
-    text-decoration: none;
-  }
-
-  .brand-mark {
-    display: grid;
-    width: 34px;
-    height: 34px;
-    place-items: center;
-    border-radius: 10px;
-    background: var(--primary);
-    color: var(--primary-foreground);
-    font-size: 16px;
-  }
-
-  .topbar-caption,
-  .eyebrow,
-  .section-label {
-    color: var(--muted-foreground);
-    font-size: 10px;
-    font-weight: 750;
-    letter-spacing: 0.12em;
-  }
-
-  .topbar-caption {
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 7px 10px;
-    font-size: 9px;
-  }
-
-  .intro {
-    max-width: 650px;
-    padding: 76px 0 34px;
-  }
-
-  .eyebrow {
-    margin: 0 0 15px;
-    color: var(--primary);
-  }
-
-  .intro h1 {
-    margin: 0;
-    color: var(--foreground);
-    font-size: clamp(36px, 6vw, 54px);
-    font-weight: 730;
-    letter-spacing: -0.06em;
-    line-height: 1.08;
-  }
-
-  .intro-copy {
-    max-width: 540px;
-    margin: 16px 0 0;
-    color: var(--muted-foreground);
-    font-size: 14px;
-    line-height: 1.7;
-  }
-
-  .lookup-panel,
-  .service-card,
-  .empty-state {
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    background: var(--card);
-    color: var(--card-foreground);
-  }
-
-  .lookup-panel {
-    padding: 22px;
-  }
-
-  .panel-heading {
-    gap: 16px;
-    margin-bottom: 22px;
-  }
-
-  .section-label {
-    margin: 0 0 7px;
-  }
-
-  .panel-heading h2,
-  .results-heading h2 {
-    margin: 0;
-    color: var(--foreground);
-    font-size: 18px;
-    letter-spacing: -0.035em;
-  }
-
-  .method-label {
-    border: 1px solid color-mix(in srgb, var(--success) 30%, var(--border));
-    border-radius: 7px;
-    padding: 6px 9px;
-    background: var(--success-muted);
-    color: var(--success);
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-  }
-
-  .lookup-form {
-    display: grid;
-    gap: 8px;
-  }
-
-  .lookup-form label {
-    color: var(--foreground);
-    font-size: 12px;
-    font-weight: 700;
-  }
-
-  .lookup-controls {
-    gap: 10px;
-  }
-
-  .lookup-controls input {
-    flex: 1 1 auto;
-    width: 100%;
-    min-width: 0;
-    min-height: 44px;
-    border: 1px solid var(--input);
-    border-radius: 10px;
-    padding: 0 13px;
-    background: var(--muted);
-    color: var(--foreground);
-    font: inherit;
-    font-size: 13px;
-  }
-
-  .lookup-controls input:focus {
-    border-color: var(--ring);
-    outline: 3px solid color-mix(in srgb, var(--ring) 20%, transparent);
-  }
-
-  .lookup-controls button {
-    flex: 0 0 auto;
-    min-height: 44px;
-    border: 1px solid var(--primary);
-    border-radius: 10px;
-    padding: 0 18px;
-    background: var(--primary);
-    color: var(--primary-foreground);
-    font: inherit;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .lookup-controls button:hover:not(:disabled) {
-    opacity: 0.9;
-  }
-
-  .lookup-controls button:disabled {
-    cursor: wait;
-    opacity: 0.65;
-  }
-
-  .field-help {
-    margin: 2px 0 0;
-    color: var(--muted-foreground);
-    font-size: 11px;
-    line-height: 1.5;
-  }
-
-  .feedback {
-    margin: 16px 0 0;
-    border-radius: 9px;
-    padding: 11px 13px;
-    font-size: 12px;
-    line-height: 1.6;
-  }
-
-  .feedback--error {
-    border: 1px solid color-mix(in srgb, var(--destructive) 30%, var(--border));
-    background: color-mix(in srgb, var(--destructive) 8%, var(--card));
-    color: var(--destructive);
-  }
-
-  .results-section {
-    margin-top: 34px;
-  }
-
-  .results-heading {
-    gap: 14px;
-    margin-bottom: 14px;
-  }
-
-  .result-count,
-  .portion-count,
-  .menu-heading > span {
-    color: var(--muted-foreground);
-    font-size: 11px;
-    font-weight: 650;
-  }
-
-  .service-list {
-    display: grid;
-    gap: 13px;
-  }
-
-  .service-card {
-    padding: 20px;
-  }
-
-  .service-card-header {
-    align-items: flex-start;
-    gap: 14px;
-  }
-
-  .service-date {
-    margin: 0 0 5px;
-    color: var(--primary);
-    font-size: 11px;
-    font-weight: 750;
-  }
-
-  .service-card-header h3 {
-    margin: 0;
-    color: var(--foreground);
-    font-size: 17px;
-    letter-spacing: -0.025em;
-  }
-
-  .portion-count {
-    border-radius: 999px;
-    padding: 7px 10px;
-    background: var(--muted);
-    white-space: nowrap;
-  }
-
-  .service-details {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px 20px;
-    margin: 20px 0 0;
-    border-top: 1px solid var(--border);
-    padding-top: 16px;
-  }
-
-  .service-details div {
-    min-width: 0;
-  }
-
-  .service-details dt {
-    color: var(--muted-foreground);
-    font-size: 10px;
-  }
-
-  .service-details dd {
-    margin: 5px 0 0;
-    color: var(--foreground);
-    font-size: 12px;
-    font-weight: 650;
-    overflow-wrap: anywhere;
-    text-transform: capitalize;
-  }
-
-  .menu-section {
-    margin-top: 20px;
-    border-top: 1px solid var(--border);
-    padding-top: 15px;
-  }
-
-  .menu-heading h4 {
-    margin: 0;
-    color: var(--foreground);
-    font-size: 12px;
-  }
-
-  .menu-list {
-    display: grid;
-    gap: 9px;
-    margin: 12px 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .menu-list li {
-    display: flex;
-    justify-content: space-between;
-    gap: 14px;
-    color: var(--foreground);
-    font-size: 12px;
-  }
-
-  .menu-list li span:last-child {
-    color: var(--muted-foreground);
-    text-align: right;
-  }
-
-  .no-menu,
-  .service-notes {
-    margin: 10px 0 0;
-    color: var(--muted-foreground);
-    font-size: 11px;
-    line-height: 1.6;
-  }
-
-  .service-notes {
-    border-top: 1px solid var(--border);
-    padding-top: 12px;
-  }
-
-  .empty-state {
-    padding: 25px;
-    text-align: center;
-  }
-
-  .empty-state h3 {
-    margin: 0;
-    color: var(--foreground);
-    font-size: 14px;
-  }
-
-  .empty-state p {
-    margin: 8px 0 0;
-    color: var(--muted-foreground);
-    font-size: 12px;
-    line-height: 1.6;
-  }
-
-  .footer {
-    gap: 12px;
-    margin-top: 38px;
-    border-top: 1px solid var(--border);
-    padding: 16px 2px 0;
-    color: var(--muted-foreground);
-    font-size: 10px;
-  }
-
-  @media (max-width: 620px) {
-    .app-shell {
-      width: min(100% - 32px, 520px);
-      padding-top: 16px;
-    }
-
-    .intro {
-      padding: 58px 0 28px;
-    }
-
-    .lookup-panel,
-    .service-card {
-      padding: 16px;
-    }
-
-    .lookup-controls {
-      align-items: stretch;
-      flex-direction: column;
-    }
-
-    .lookup-controls button {
-      width: 100%;
-    }
-
-    .service-details {
-      gap: 13px;
-    }
-
-    .footer {
-      align-items: flex-start;
-      flex-direction: column;
-      gap: 6px;
-    }
-  }
-
-  @media (max-width: 400px) {
-    .topbar-caption {
-      display: none;
-    }
-
-    .service-details {
-      grid-template-columns: 1fr;
-    }
+    min-height: 100dvh;
   }
 }

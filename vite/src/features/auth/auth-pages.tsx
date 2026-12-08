@@ -1,3 +1,4 @@
+import { BarChart3, CalendarClock, MessageSquareText, UtensilsCrossed } from 'lucide-react'
 import { type FormEvent, type ReactNode, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -6,6 +7,24 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuthStore } from './auth.store'
+
+const HIGHLIGHTS = [
+  {
+    icon: MessageSquareText,
+    title: 'Tempel chat langsung jadi catatan',
+    description: 'Salin chat WhatsApp atau TikTok lalu koreksi sebelum disimpan.',
+  },
+  {
+    icon: CalendarClock,
+    title: 'Jadwal Pagi, Siang & Malam terpisah jelas',
+    description: 'Susunan kronologis per tanggal agar menu dapur tidak tertukar.',
+  },
+  {
+    icon: BarChart3,
+    title: 'Rekap bulanan otomatis',
+    description: 'Pantau jumlah pesanan, total porsi, dan nominal setiap bulan.',
+  },
+]
 
 function AuthFrame({
   eyebrow,
@@ -19,38 +38,70 @@ function AuthFrame({
   children: ReactNode
 }) {
   return (
-    <main className="grid min-h-screen bg-background lg:grid-cols-[minmax(0,1fr)_minmax(420px,0.85fr)]">
-      <section className="hidden flex-col justify-between bg-primary p-10 text-primary-foreground lg:flex xl:p-16">
+    <main className="grid min-h-dvh bg-background lg:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]">
+      <section className="hidden flex-col justify-between bg-primary p-10 text-primary-foreground lg:flex xl:p-14">
         <div className="flex items-center gap-3">
-          <span className="grid size-11 place-items-center rounded-xl bg-primary-foreground text-lg font-bold text-primary">
-            K
+          <span className="grid size-10 place-items-center rounded-xl bg-primary-foreground text-primary">
+            <UtensilsCrossed aria-hidden="true" className="size-5" />
           </span>
-          <span className="text-sm font-semibold">Kartika Order Notes</span>
+          <div>
+            <p className="text-sm font-semibold">Masakan Kartika</p>
+            <p className="text-xs opacity-75">Kartika Order Notes</p>
+          </div>
         </div>
-        <div className="max-w-xl">
-          <p className="text-xs font-semibold tracking-[0.2em] opacity-70">MASAKAN KARTIKA</p>
-          <h1 className="mt-4 text-5xl font-semibold leading-tight tracking-tight">
-            Kelola pesanan katering dengan lebih teratur.
-          </h1>
-          <p className="mt-5 max-w-md text-sm leading-7 opacity-75">
-            Akses jadwal layanan, daftar menu, dan data operasional dalam satu workspace.
-          </p>
+
+        <div className="max-w-lg space-y-6">
+          <div className="space-y-3">
+            <p className="text-xs font-semibold uppercase opacity-80">Catatan Pesanan Terpusat</p>
+            <h1 className="text-balance text-4xl font-semibold leading-tight">
+              Semua pesanan catering tersimpan rapi dalam satu tempat.
+            </h1>
+            <p className="text-pretty text-sm leading-6 opacity-85">
+              Menggantikan catatan chat yang tercecer dan buku tulis dapur agar jadwal makan, jumlah
+              porsi, serta rekap bulanan mudah dicek kapan saja.
+            </p>
+          </div>
+
+          <ul className="space-y-4 border-t border-primary-foreground/20 pt-6">
+            {HIGHLIGHTS.map((item) => {
+              const Icon = item.icon
+              return (
+                <li className="flex items-start gap-3" key={item.title}>
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-foreground/12">
+                    <Icon aria-hidden="true" className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold">{item.title}</p>
+                    <p className="text-pretty text-xs leading-5 opacity-80">{item.description}</p>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
         </div>
-        <p className="text-xs opacity-60">Kartika Order Notes</p>
+
+        <p className="text-xs opacity-70">Asah 2026 · Tim Polaris (A26-CS163)</p>
       </section>
 
-      <section className="flex items-center justify-center px-5 py-12">
-        <div className="w-full max-w-md">
-          <div className="mb-8 lg:hidden">
-            <span className="grid size-11 place-items-center rounded-xl bg-primary text-lg font-bold text-primary-foreground">
-              K
+      <section className="flex items-center justify-center px-4 py-8 sm:px-6 lg:px-10">
+        <div className="w-full max-w-md space-y-6">
+          <div className="flex items-center gap-3 lg:hidden">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
+              <UtensilsCrossed aria-hidden="true" className="size-5" />
             </span>
-            <p className="mt-3 text-sm font-semibold">Kartika Order Notes</p>
+            <div>
+              <p className="text-sm font-semibold">Masakan Kartika</p>
+              <p className="text-xs text-muted-foreground">Kartika Order Notes</p>
+            </div>
           </div>
-          <p className="text-xs font-semibold tracking-[0.18em] text-muted-foreground">{eyebrow}</p>
-          <h2 className="mt-3 text-3xl font-semibold tracking-tight">{title}</h2>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
-          <div className="mt-8">{children}</div>
+
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold uppercase text-primary">{eyebrow}</p>
+            <h2 className="text-balance text-2xl font-semibold sm:text-3xl">{title}</h2>
+            <p className="text-pretty text-sm leading-6 text-muted-foreground">{description}</p>
+          </div>
+
+          {children}
         </div>
       </section>
     </main>
@@ -84,13 +135,13 @@ export function SignInPage() {
 
   return (
     <AuthFrame
-      description="Masuk menggunakan email dan kata sandi akun Kartika."
-      eyebrow="SELAMAT DATANG KEMBALI"
-      title="Masuk ke akun"
+      description="Masuk menggunakan akun pemilik untuk mengelola catatan pesanan katering."
+      eyebrow="Selamat Datang Kembali"
+      title="Masuk ke workspace"
     >
       <Card className="py-0">
         <CardContent className="p-5 sm:p-6">
-          <form className="grid gap-5" onSubmit={(event) => void handleSubmit(event)}>
+          <form className="grid gap-4" onSubmit={(event) => void handleSubmit(event)}>
             <div className="grid gap-2">
               <Label htmlFor="sign-in-email">Email</Label>
               <Input
@@ -98,6 +149,7 @@ export function SignInPage() {
                 className="h-11 bg-background"
                 id="sign-in-email"
                 onChange={(event) => setEmail(event.target.value)}
+                placeholder="nama@contoh.com"
                 required
                 type="email"
                 value={email}
@@ -110,6 +162,7 @@ export function SignInPage() {
                 className="h-11 bg-background"
                 id="sign-in-password"
                 onChange={(event) => setPassword(event.target.value)}
+                placeholder="Minimal 12 karakter"
                 required
                 type="password"
                 value={password}
@@ -117,22 +170,23 @@ export function SignInPage() {
             </div>
             {error || authError ? (
               <Alert variant="destructive">
-                <AlertDescription>{error || authError}</AlertDescription>
+                <AlertDescription className="text-pretty">{error || authError}</AlertDescription>
               </Alert>
             ) : null}
-            <Button className="h-11 w-full" disabled={isSubmitting} size="lg" type="submit">
+            <Button className="mt-1 h-11 w-full" disabled={isSubmitting} size="lg" type="submit">
               {isSubmitting ? 'Memproses...' : 'Masuk'}
             </Button>
           </form>
         </CardContent>
       </Card>
-      <p className="mt-6 text-center text-sm text-muted-foreground">
+
+      <p className="text-center text-sm text-muted-foreground">
         Belum memiliki akun?{' '}
         <Link
-          className="font-semibold text-foreground underline-offset-4 hover:underline"
+          className="font-semibold text-primary underline-offset-4 hover:underline"
           to="/auth/sign-up"
         >
-          Daftar
+          Daftar sekarang
         </Link>
       </p>
     </AuthFrame>
@@ -153,6 +207,10 @@ export function SignUpPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
+    if (password.length < 12) {
+      setError('Kata sandi minimal 12 karakter.')
+      return
+    }
     if (password !== confirmPassword) {
       setError('Konfirmasi kata sandi tidak sama.')
       return
@@ -170,9 +228,9 @@ export function SignUpPage() {
 
   return (
     <AuthFrame
-      description="Buat akun untuk masuk ke workspace pencatatan pesanan. Kata sandi minimal 12 karakter."
-      eyebrow="AKUN BARU"
-      title="Buat akun"
+      description="Buat akun untuk mulai mencatat pesanan, memeriksa jadwal dapur, dan melihat rekap bulanan."
+      eyebrow="Akun Baru"
+      title="Buat akun workspace"
     >
       <Card className="py-0">
         <CardContent className="p-5 sm:p-6">
@@ -185,6 +243,7 @@ export function SignUpPage() {
                 id="sign-up-name"
                 maxLength={120}
                 onChange={(event) => setFullName(event.target.value)}
+                placeholder="Contoh: Gerry Oktavia"
                 required
                 value={fullName}
               />
@@ -192,11 +251,12 @@ export function SignUpPage() {
             <div className="grid gap-2">
               <Label htmlFor="sign-up-email">Email</Label>
               <Input
-                autoComplete="username"
+                autoComplete="email"
                 className="h-11 bg-background"
                 id="sign-up-email"
                 name="email"
                 onChange={(event) => setEmail(event.target.value)}
+                placeholder="nama@contoh.com"
                 required
                 type="email"
                 value={email}
@@ -212,6 +272,7 @@ export function SignUpPage() {
                 minLength={12}
                 name="new-password"
                 onChange={(event) => setPassword(event.target.value)}
+                placeholder="Minimal 12 karakter"
                 required
                 type="password"
                 value={password}
@@ -227,6 +288,7 @@ export function SignUpPage() {
                 minLength={12}
                 name="confirm-password"
                 onChange={(event) => setConfirmPassword(event.target.value)}
+                placeholder="Ulangi kata sandi"
                 required
                 type="password"
                 value={confirmPassword}
@@ -234,7 +296,7 @@ export function SignUpPage() {
             </div>
             {error || authError ? (
               <Alert variant="destructive">
-                <AlertDescription>{error || authError}</AlertDescription>
+                <AlertDescription className="text-pretty">{error || authError}</AlertDescription>
               </Alert>
             ) : null}
             <Button className="mt-1 h-11 w-full" disabled={isSubmitting} size="lg" type="submit">
@@ -243,10 +305,11 @@ export function SignUpPage() {
           </form>
         </CardContent>
       </Card>
-      <p className="mt-6 text-center text-sm text-muted-foreground">
+
+      <p className="text-center text-sm text-muted-foreground">
         Sudah memiliki akun?{' '}
         <Link
-          className="font-semibold text-foreground underline-offset-4 hover:underline"
+          className="font-semibold text-primary underline-offset-4 hover:underline"
           to="/auth/sign-in"
         >
           Masuk
