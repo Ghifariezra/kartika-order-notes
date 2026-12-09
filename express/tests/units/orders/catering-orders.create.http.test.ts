@@ -108,6 +108,9 @@ describe("POST /api/v1/orders (HTTP)", () => {
                 calls.push([input, ownerId]);
                 throw new Error("tidak boleh dipanggil");
             },
+            getById: async () => {
+                throw new Error("getById tidak dipakai di test ini");
+            },
         };
         const authService = {
             authenticate: async () => {

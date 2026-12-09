@@ -4,6 +4,7 @@ import {
     createCateringOrderSchema,
     listCateringOrdersQuerySchema,
 } from "@/schemas/services/orders/catering-orders.schema.js";
+import { orderIdParamsSchema } from "@/schemas/services/orders/shared.schema.js";
 import type { AuthenticatedPrincipal } from "@/services/auth.service.js";
 import type { CateringOrdersUseCase } from "@/services/catering-orders.service.js";
 import { sendSuccess } from "@/utils/http-response.js";
@@ -38,5 +39,18 @@ export class CateringOrdersController {
         const input = parseRequest(createCateringOrderSchema, request.body);
         const data = await this.service.create(input, principal.user.id);
         sendSuccess(response, 201, data);
+    };
+
+    readonly getById = async (request: Request, response: Response): Promise<void> => {
+        const principal = response.locals.auth as AuthenticatedPrincipal | undefined;
+        if (!principal) {
+            throw new UnauthorizedError(
+                "AUTHENTICATION_REQUIRED",
+                "Session atau Bearer token diperlukan",
+            );
+        }
+        const { orderId } = parseRequest(orderIdParamsSchema, request.params);
+        const data = await this.service.getById(orderId, principal.user.id);
+        sendSuccess(response, 200, data);
     };
 }

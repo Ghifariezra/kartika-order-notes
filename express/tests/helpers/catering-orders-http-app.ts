@@ -59,18 +59,27 @@ export function createCateringOrdersHttpTestApp(overrides: Partial<CateringOrder
             calls.push({ method: "create", args: [input, ownerId] });
             return { ...sampleOrder, id: "101", user_id: ownerId };
         },
+        getById: async (orderId: string, ownerId: string) => {
+            calls.push({ method: "getById", args: [orderId, ownerId] });
+            return { ...sampleOrder, id: orderId, user_id: ownerId };
+        },
         ...overrides,
     };
+
+    const guard: RequestHandler = (_req, _res, next) => next();
 
     const app = createApp({
         authRouter: Router(),
         usersRouter: Router(),
-        cateringOrdersRouter: createCateringOrdersRouter(new CateringOrdersController(service)),
+        cateringOrdersRouter: createCateringOrdersRouter(
+            new CateringOrdersController(service),
+            guard,
+        ),
         orderServicesRouter: Router(),
         checkDatabase: async () => undefined,
         orderGuards: {
             requireAuth: injectPrincipal,
-            requireOrderOwner: (_req, _res, next) => next(),
+            requireOrderOwner: guard,
         },
     });
 
