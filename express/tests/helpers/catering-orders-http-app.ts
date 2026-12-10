@@ -2,9 +2,15 @@ import type { RequestHandler } from "express";
 import { Router } from "express";
 import { createApp } from "@/app.factory.js";
 import { CateringOrdersController } from "@/controllers/catering-orders.controller.js";
-import type { CateringOrderListResult } from "@/repositories/catering-orders.repository.js";
+import type {
+    CateringOrderListResult,
+    CateringOrderRecord,
+} from "@/repositories/catering-orders.repository.js";
 import { createCateringOrdersRouter } from "@/routes/catering-orders.route.js";
-import type { ListCateringOrdersQuery } from "@/schemas/services/orders/catering-orders.schema.js";
+import type {
+    CreateCateringOrderInput,
+    ListCateringOrdersQuery,
+} from "@/schemas/services/orders/catering-orders.schema.js";
 import type { AuthenticatedPrincipal } from "@/services/auth.service.js";
 import type { CateringOrdersUseCase } from "@/services/catering-orders.service.js";
 
@@ -23,21 +29,21 @@ const injectPrincipal: RequestHandler = (_request, response, next) => {
     next();
 };
 
+const sampleOrder: CateringOrderRecord = {
+    id: "1",
+    user_id: null,
+    event_label: "Workshop",
+    source_channel: "whatsapp",
+    delivery_address: "Aula Contoh",
+    total_amount: "500000",
+    notes: null,
+    created_at: new Date("2026-11-20T00:00:00.000Z"),
+    updated_at: new Date("2026-11-20T00:00:00.000Z"),
+    services: [],
+};
+
 const sampleResult: CateringOrderListResult = {
-    items: [
-        {
-            id: "1",
-            user_id: null,
-            event_label: "Workshop",
-            source_channel: "whatsapp",
-            delivery_address: "Aula Contoh",
-            total_amount: "500000",
-            notes: null,
-            created_at: new Date("2026-11-20T00:00:00.000Z"),
-            updated_at: new Date("2026-11-20T00:00:00.000Z"),
-            services: [],
-        },
-    ],
+    items: [sampleOrder],
     pagination: { page: 1, limit: 20, total: 1, total_pages: 1 },
 };
 
@@ -48,6 +54,10 @@ export function createCateringOrdersHttpTestApp(overrides: Partial<CateringOrder
         list: async (query: ListCateringOrdersQuery, _ownerId: string) => {
             calls.push({ method: "list", args: [query] });
             return sampleResult;
+        },
+        create: async (input: CreateCateringOrderInput, ownerId: string) => {
+            calls.push({ method: "create", args: [input, ownerId] });
+            return { ...sampleOrder, id: "101", user_id: ownerId };
         },
         ...overrides,
     };

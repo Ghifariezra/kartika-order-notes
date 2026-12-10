@@ -1,4 +1,5 @@
 import type { Database } from "@/infrastructure/database.js";
+import { insertOrderMenuItems } from "@/repositories/order-menu-items.persistence.js";
 import type {
     OrderServiceDbRow,
     OrderServiceRecord,
@@ -6,6 +7,7 @@ import type {
 import { attachMenuItems, SERVICE_SELECT } from "@/repositories/order-services.persistence.js";
 import type {
     CateringOrderRow,
+    CreateCateringOrderInput,
     ListCateringOrdersQuery,
 } from "@/schemas/services/orders/catering-orders.schema.js";
 import { escapeLike } from "@/utils/escape-like.js";
@@ -24,7 +26,24 @@ export interface CateringOrderListResult {
 
 export interface CateringOrdersRepository {
     findAll(query: ListCateringOrdersQuery, ownerId?: string): Promise<CateringOrderListResult>;
+    findById(orderId: string, ownerId: string): Promise<CateringOrderRecord | null>;
+    /** Menyimpan header + services + menu_items dalam satu transaksi; gagal sebagian = rollback total. */
+    create(input: CreateCateringOrderInput, ownerId: string): Promise<CateringOrderRecord>;
 }
+
+const ORDER_SELECT = `
+    SELECT
+        o.id,
+        o.user_id,
+        o.event_label,
+        o.source_channel,
+        o.delivery_address,
+        o.total_amount,
+        o.notes,
+        o.created_at,
+        o.updated_at
+    FROM catering_orders o
+`;
 
 function buildOrderFilters(
     query: ListCateringOrdersQuery,
@@ -86,9 +105,32 @@ function buildOrderFilters(
     };
 }
 
-/** PostgreSQL read repository for the paginated catering-order collection. */
+/** PostgreSQL repository for the catering-order collection. */
 export class PgCateringOrdersRepository implements CateringOrdersRepository {
     constructor(private readonly database: Database) {}
+
+    /** Batch-load services (+ menu items) untuk banyak order tanpa N+1. */
+    private async loadServices(orderIds: string[]): Promise<Map<string, OrderServiceRecord[]>> {
+        const servicesByOrder = new Map<string, OrderServiceRecord[]>();
+        if (orderIds.length === 0) return servicesByOrder;
+
+        const serviceResult = await this.database.query<OrderServiceDbRow>(
+            `${SERVICE_SELECT}
+             WHERE s.order_id = ANY($1::BIGINT[])
+             ORDER BY s.order_id, s.service_date ASC,
+                      CASE s.meal_period WHEN 'pagi' THEN 1 WHEN 'siang' THEN 2 ELSE 3 END,
+                      s.id ASC`,
+            [orderIds],
+        );
+        const services = await attachMenuItems(this.database, serviceResult.rows);
+
+        for (const service of services) {
+            const orderServices = servicesByOrder.get(service.order_id) ?? [];
+            orderServices.push(service);
+            servicesByOrder.set(service.order_id, orderServices);
+        }
+        return servicesByOrder;
+    }
 
     async findAll(
         query: ListCateringOrdersQuery,
@@ -109,17 +151,7 @@ export class PgCateringOrdersRepository implements CateringOrdersRepository {
                 countParams,
             ),
             this.database.query<CateringOrderRow>(
-                `SELECT
-                    o.id,
-                    o.user_id,
-                    o.event_label,
-                    o.source_channel,
-                    o.delivery_address,
-                    o.total_amount,
-                    o.notes,
-                    o.created_at,
-                    o.updated_at
-                 FROM catering_orders o
+                `${ORDER_SELECT}
                  ${where}
                  ORDER BY o.created_at DESC, o.id DESC
                  LIMIT $${limitPlaceholder} OFFSET $${offsetPlaceholder}`,
@@ -128,26 +160,7 @@ export class PgCateringOrdersRepository implements CateringOrdersRepository {
         ]);
 
         const orderRows = orderResult.rows;
-        const orderIds = orderRows.map((order) => order.id);
-        const servicesByOrder = new Map<string, OrderServiceRecord[]>();
-
-        if (orderIds.length > 0) {
-            const serviceResult = await this.database.query<OrderServiceDbRow>(
-                `${SERVICE_SELECT}
-                 WHERE s.order_id = ANY($1::BIGINT[])
-                 ORDER BY s.order_id, s.service_date ASC,
-                          CASE s.meal_period WHEN 'pagi' THEN 1 WHEN 'siang' THEN 2 ELSE 3 END,
-                          s.id ASC`,
-                [orderIds],
-            );
-            const services = await attachMenuItems(this.database, serviceResult.rows);
-
-            for (const service of services) {
-                const orderServices = servicesByOrder.get(service.order_id) ?? [];
-                orderServices.push(service);
-                servicesByOrder.set(service.order_id, orderServices);
-            }
-        }
+        const servicesByOrder = await this.loadServices(orderRows.map((order) => order.id));
 
         const total = Number(countResult.rows[0]?.total ?? 0);
         return {
@@ -157,5 +170,77 @@ export class PgCateringOrdersRepository implements CateringOrdersRepository {
             })),
             pagination: createPaginationMeta(query.page, query.limit, total),
         };
+    }
+
+    async findById(orderId: string, ownerId: string): Promise<CateringOrderRecord | null> {
+        const result = await this.database.query<CateringOrderRow>(
+            `${ORDER_SELECT}
+             WHERE o.id = $1 AND o.user_id = $2
+             LIMIT 1`,
+            [orderId, ownerId],
+        );
+        const order = result.rows[0];
+        if (!order) return null;
+
+        const servicesByOrder = await this.loadServices([order.id]);
+        return { ...order, services: servicesByOrder.get(order.id) ?? [] };
+    }
+
+    async create(input: CreateCateringOrderInput, ownerId: string): Promise<CateringOrderRecord> {
+        const orderId = await this.database.transaction(async (connection) => {
+            const orderResult = await connection.query<{ id: string }>(
+                `INSERT INTO catering_orders (
+                    user_id, event_label, source_channel, delivery_address, total_amount, notes
+                 ) VALUES ($1, $2, $3, $4, $5, $6)
+                 RETURNING id`,
+                [
+                    ownerId,
+                    input.event_label,
+                    input.source_channel,
+                    input.delivery_address,
+                    input.total_amount,
+                    input.notes,
+                ],
+            );
+            const id = orderResult.rows[0]?.id;
+            if (!id) throw new Error("Database tidak mengembalikan ID pesanan yang baru dibuat");
+
+            for (const service of input.services) {
+                const serviceResult = await connection.query<{ id: string }>(
+                    `INSERT INTO order_services (
+                        order_id, service_date, meal_period, ready_time, portion_count,
+                        serving_style, package_name, unit_price, service_amount, notes
+                     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                     RETURNING id`,
+                    [
+                        id,
+                        service.service_date,
+                        service.meal_period,
+                        service.ready_time,
+                        service.portion_count,
+                        service.serving_style,
+                        service.package_name,
+                        service.unit_price,
+                        service.service_amount,
+                        service.notes,
+                    ],
+                );
+                const serviceId = serviceResult.rows[0]?.id;
+                if (!serviceId) {
+                    throw new Error(
+                        "Database tidak mengembalikan ID jadwal makan yang baru dibuat",
+                    );
+                }
+
+                // sort_order kosong otomatis diisi index + 1 oleh insertOrderMenuItems.
+                await insertOrderMenuItems(connection, serviceId, service.menu_items);
+            }
+
+            return id;
+        });
+
+        const created = await this.findById(orderId, ownerId);
+        if (!created) throw new Error("Pesanan berhasil dibuat tetapi tidak dapat dibaca kembali");
+        return created;
     }
 }
