@@ -1,13 +1,35 @@
-import { useEffect, useState } from 'react'
+import { ArrowLeft, CheckCircle2, Clock, Pencil, Plus, Trash2, Utensils } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { listOrderServices, type OrderService } from '@/api/order-services'
+import { deleteOrderService, listOrderServices, type OrderService } from '@/api/order-services'
+import { MealPeriodBadge } from '@/components/orders/order-badges'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
+import { OrderServiceFormSheet } from '@/features/orders/order-service-form-sheet'
 import { getApiErrorMessage } from '@/lib/api-error'
+import {
+  formatDateLongId,
+  formatRupiah,
+  getMealPeriodAccentClass,
+  getServingStyleLabel,
+  sortServicesChronologically,
+} from '@/lib/formatters'
+import { cn } from '@/lib/utils'
 
 const MAX_BIGINT_ID = '9223372036854775807'
 
@@ -20,94 +42,156 @@ function isValidOrderId(value: string): boolean {
   )
 }
 
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date(`${value}T00:00:00`))
-}
-
-function formatCurrency(value: string | null): string {
-  if (value === null) return 'Nominal belum tersedia'
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(Number(value))
-}
-
-function mealPeriodLabel(value: OrderService['meal_period']): string {
-  return value.charAt(0).toUpperCase() + value.slice(1)
-}
-
 export function OrderServicesPage() {
   const { orderId = '' } = useParams()
   const [services, setServices] = useState<OrderService[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
+  const [feedbackMessage, setFeedbackMessage] = useState('')
 
-  useEffect(() => {
-    let active = true
-    setServices([])
-    setErrorMessage('')
-    if (!isValidOrderId(orderId)) {
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [editingService, setEditingService] = useState<OrderService | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+
+  const validOrderId = isValidOrderId(orderId)
+
+  const loadServices = useCallback(async () => {
+    if (!validOrderId) {
+      setServices([])
       setErrorMessage('Order ID harus berupa BIGINT positif yang valid.')
       setIsLoading(false)
-      return () => {
-        active = false
-      }
+      return
     }
     setIsLoading(true)
-    void listOrderServices(orderId)
-      .then((result) => {
-        if (active) setServices(result)
-      })
-      .catch((error: unknown) => {
-        if (active) setErrorMessage(getApiErrorMessage(error))
-      })
-      .finally(() => {
-        if (active) setIsLoading(false)
-      })
-    return () => {
-      active = false
+    setErrorMessage('')
+    try {
+      const result = await listOrderServices(orderId)
+      setServices(sortServicesChronologically(result))
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error))
+    } finally {
+      setIsLoading(false)
     }
-  }, [orderId])
+  }, [orderId, validOrderId])
+
+  useEffect(() => {
+    void loadServices()
+  }, [loadServices])
+
+  const totalPortions = useMemo(
+    () => services.reduce((sum, item) => sum + item.portion_count, 0),
+    [services],
+  )
+
+  function openCreateSheet() {
+    setEditingService(null)
+    setSheetOpen(true)
+  }
+
+  function openEditSheet(service: OrderService) {
+    setEditingService(service)
+    setSheetOpen(true)
+  }
+
+  function handleSaved(_saved: OrderService, mode: 'create' | 'update') {
+    setFeedbackMessage(
+      mode === 'create'
+        ? 'Jadwal makan baru berhasil ditambahkan.'
+        : 'Perubahan jadwal makan berhasil disimpan.',
+    )
+    void loadServices()
+  }
+
+  async function handleDelete(serviceId: string) {
+    setDeletingId(serviceId)
+    setErrorMessage('')
+    setFeedbackMessage('')
+    try {
+      await deleteOrderService(orderId, serviceId)
+      setServices((prev) => prev.filter((item) => item.id !== serviceId))
+      setFeedbackMessage('Jadwal makan berhasil dihapus.')
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error))
+    } finally {
+      setDeletingId(null)
+    }
+  }
 
   return (
     <section className="space-y-5">
-      <Button nativeButton={false} render={<Link to="/orders" />} size="sm" variant="ghost">
-        ← Kembali ke pesanan
-      </Button>
       <div>
-        <p className="text-xs font-semibold tracking-[0.16em] text-muted-foreground">
-          DETAIL PESANAN
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Jadwal layanan</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Order ID #{orderId}</p>
+        <Button nativeButton={false} render={<Link to="/orders" />} size="sm" variant="ghost">
+          <ArrowLeft aria-hidden="true" />
+          <span>Kembali ke pesanan</span>
+        </Button>
       </div>
+
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <p className="text-xs font-semibold uppercase text-primary">Detail Jadwal Pesanan</p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-balance text-2xl font-semibold sm:text-3xl">Order #{orderId}</h1>
+            {!isLoading && !errorMessage ? (
+              <Badge className="tabular-nums" variant="secondary">
+                {services.length} jadwal · {totalPortions.toLocaleString('id-ID')} porsi
+              </Badge>
+            ) : null}
+          </div>
+          <p className="text-pretty text-sm text-muted-foreground">
+            Kelola jadwal makan (Pagi, Siang, Malam) dan rincian menu untuk pesanan ini.
+          </p>
+        </div>
+
+        {validOrderId ? (
+          <Button
+            className="h-11 w-full sm:w-auto"
+            onClick={openCreateSheet}
+            size="lg"
+            type="button"
+          >
+            <Plus aria-hidden="true" />
+            <span>Tambah jadwal</span>
+          </Button>
+        ) : null}
+      </div>
+
+      {feedbackMessage ? (
+        <Alert className="border-success/35 bg-success-muted text-foreground">
+          <CheckCircle2 aria-hidden="true" className="size-4 text-success" />
+          <AlertDescription className="text-pretty">{feedbackMessage}</AlertDescription>
+        </Alert>
+      ) : null}
 
       {isLoading ? (
         <div aria-label="Mengambil jadwal layanan" className="space-y-3" role="status">
-          <Skeleton className="h-48 w-full" />
-          <Skeleton className="h-48 w-full" />
+          <Skeleton className="h-44 w-full rounded-2xl" />
+          <Skeleton className="h-44 w-full rounded-2xl" />
         </div>
       ) : null}
+
       {errorMessage ? (
         <Alert variant="destructive">
-          <AlertDescription>{errorMessage}</AlertDescription>
+          <AlertDescription className="text-pretty">{errorMessage}</AlertDescription>
         </Alert>
       ) : null}
+
       {!isLoading && !errorMessage && services.length === 0 ? (
         <Card>
-          <CardContent className="py-8">
+          <CardContent className="py-10">
             <Empty>
               <EmptyHeader>
                 <EmptyTitle>Belum ada jadwal layanan</EmptyTitle>
-                <EmptyDescription>
-                  API berhasil dihubungi, tetapi pesanan ini belum memiliki jadwal layanan.
+                <EmptyDescription className="text-pretty">
+                  Pesanan ini belum memiliki jadwal makan. Tambahkan jadwal agar dapur mengetahui
+                  menu dan jam siapnya.
                 </EmptyDescription>
               </EmptyHeader>
+              {validOrderId ? (
+                <Button onClick={openCreateSheet} size="lg" type="button">
+                  <Plus aria-hidden="true" />
+                  <span>Tambah jadwal pertama</span>
+                </Button>
+              ) : null}
             </Empty>
           </CardContent>
         </Card>
@@ -116,81 +200,173 @@ export function OrderServicesPage() {
       {!isLoading && !errorMessage && services.length > 0 ? (
         <div className="space-y-4">
           {services.map((service) => (
-            <Card className="py-0" key={service.id}>
-              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b py-5">
-                <div className="space-y-1">
-                  <CardDescription>{formatDate(service.service_date)}</CardDescription>
-                  <CardTitle>{mealPeriodLabel(service.meal_period)}</CardTitle>
+            <Card
+              className={cn('py-0', getMealPeriodAccentClass(service.meal_period))}
+              key={service.id}
+            >
+              <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 border-b py-4 sm:py-5">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <MealPeriodBadge period={service.meal_period} />
+                    {service.ready_time ? (
+                      <Badge className="gap-1 tabular-nums" variant="outline">
+                        <Clock aria-hidden="true" className="size-3" />
+                        <span>Siap {service.ready_time}</span>
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <CardTitle className="text-lg tabular-nums">
+                    {formatDateLongId(service.service_date)}
+                  </CardTitle>
+                  <CardDescription>
+                    {getServingStyleLabel(service.serving_style)}
+                    {service.package_name ? ` · ${service.package_name}` : ''}
+                  </CardDescription>
                 </div>
-                <Badge className="h-auto px-3 py-1.5" variant="secondary">
-                  {service.portion_count} porsi
+
+                <Badge
+                  className="h-auto px-3 py-1.5 text-sm font-semibold tabular-nums"
+                  variant="secondary"
+                >
+                  {service.portion_count.toLocaleString('id-ID')} porsi
                 </Badge>
               </CardHeader>
-              <CardContent className="space-y-5 p-5">
-                <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="space-y-1">
+
+              <CardContent className="space-y-4 p-4 sm:p-5">
+                <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div>
                     <dt className="text-xs text-muted-foreground">Jam siap</dt>
-                    <dd className="text-sm font-medium">
+                    <dd className="mt-0.5 text-sm font-medium tabular-nums">
                       {service.ready_time ?? 'Belum ditentukan'}
                     </dd>
                   </div>
-                  <div className="space-y-1">
-                    <dt className="text-xs text-muted-foreground">Jenis penyajian</dt>
-                    <dd className="text-sm font-medium capitalize">
-                      {service.serving_style?.replace('_', ' ') ?? 'Belum ditentukan'}
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Paket</dt>
+                    <dd className="mt-0.5 text-sm font-medium">{service.package_name ?? '—'}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Harga/porsi</dt>
+                    <dd className="mt-0.5 text-sm font-medium tabular-nums">
+                      {formatRupiah(service.unit_price, '—')}
                     </dd>
                   </div>
-                  <div className="space-y-1">
-                    <dt className="text-xs text-muted-foreground">Paket</dt>
-                    <dd className="text-sm font-medium">{service.package_name ?? '—'}</dd>
-                  </div>
-                  <div className="space-y-1">
-                    <dt className="text-xs text-muted-foreground">Total layanan</dt>
-                    <dd className="text-sm font-medium">
-                      {formatCurrency(service.service_amount)}
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Total jadwal</dt>
+                    <dd className="mt-0.5 text-sm font-semibold tabular-nums">
+                      {formatRupiah(service.service_amount, 'Belum ditentukan')}
                     </dd>
                   </div>
                 </dl>
 
-                <section className="space-y-3 border-t pt-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="font-semibold">Daftar menu</h3>
-                    <Badge variant="outline">{service.menu_items.length} item</Badge>
+                <div className="space-y-2.5 border-t pt-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+                      <Utensils aria-hidden="true" className="size-4 text-primary" />
+                      <span>Daftar menu</span>
+                    </h2>
+                    <Badge className="tabular-nums" variant="outline">
+                      {service.menu_items.length} item
+                    </Badge>
                   </div>
+
                   {service.menu_items.length > 0 ? (
-                    <ul className="divide-y rounded-xl border">
+                    <ul className="divide-y rounded-xl border bg-background">
                       {service.menu_items.map((item) => (
                         <li
-                          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+                          className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-sm"
                           key={item.id}
                         >
-                          <span className="font-medium">{item.item_name}</span>
-                          <span className="text-muted-foreground">
+                          <div className="min-w-0">
+                            <span className="font-medium">{item.item_name}</span>
+                            {item.notes ? (
+                              <span className="block text-xs text-muted-foreground">
+                                {item.notes}
+                              </span>
+                            ) : null}
+                          </div>
+                          <span className="text-xs font-medium text-muted-foreground tabular-nums">
                             {item.quantity
                               ? `${item.quantity} ${item.quantity_unit ?? ''}`.trim()
-                              : '—'}
+                              : 'Sesuai porsi'}
                           </span>
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <Empty className="rounded-xl border p-5">
-                      <EmptyHeader>
-                        <EmptyTitle className="text-base">Belum ada item menu</EmptyTitle>
-                        <EmptyDescription>Belum ada item menu untuk jadwal ini.</EmptyDescription>
-                      </EmptyHeader>
-                    </Empty>
+                    <p className="rounded-xl border border-dashed px-4 py-3 text-xs text-muted-foreground">
+                      Belum ada rincian item menu untuk jadwal ini.
+                    </p>
                   )}
-                </section>
+                </div>
+
                 {service.notes ? (
                   <Alert>
-                    <AlertDescription>Catatan: {service.notes}</AlertDescription>
+                    <AlertDescription className="text-pretty text-xs">
+                      Catatan dapur: {service.notes}
+                    </AlertDescription>
                   </Alert>
                 ) : null}
+
+                <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
+                  <Button
+                    onClick={() => openEditSheet(service)}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                  >
+                    <Pencil aria-hidden="true" />
+                    <span>Edit jadwal</span>
+                  </Button>
+
+                  <AlertDialog>
+                    <AlertDialogTrigger
+                      render={
+                        <Button
+                          disabled={deletingId === service.id}
+                          size="sm"
+                          type="button"
+                          variant="destructive"
+                        >
+                          <Trash2 aria-hidden="true" />
+                          <span>{deletingId === service.id ? 'Menghapus...' : 'Hapus'}</span>
+                        </Button>
+                      }
+                    />
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Hapus jadwal makan ini?</AlertDialogTitle>
+                        <AlertDialogDescription className="text-pretty">
+                          Jadwal {service.meal_period} tanggal{' '}
+                          {formatDateLongId(service.service_date)} ({service.portion_count} porsi)
+                          beserta daftar menunya akan dihapus permanen.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Batal</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() => void handleDelete(service.id)}
+                          variant="destructive"
+                        >
+                          Ya, hapus jadwal
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
               </CardContent>
             </Card>
           ))}
         </div>
+      ) : null}
+
+      {validOrderId ? (
+        <OrderServiceFormSheet
+          editingService={editingService}
+          onOpenChange={setSheetOpen}
+          onSaved={handleSaved}
+          open={sheetOpen}
+          orderId={orderId}
+        />
       ) : null}
     </section>
   )
