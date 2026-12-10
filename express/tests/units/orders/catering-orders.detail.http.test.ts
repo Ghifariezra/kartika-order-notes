@@ -1,7 +1,7 @@
+import { createCateringOrdersHttpTestApp } from "@tests/helpers/catering-orders-http-app.js";
 import { expect } from "chai";
 import request from "supertest";
 import { NotFoundError } from "@/errors/http-error.js";
-import { createCateringOrdersHttpTestApp } from "../../helpers/catering-orders-http-app.js";
 
 describe("GET /api/v1/orders/:orderId (HTTP)", () => {
     it("mengembalikan 200 dengan envelope sukses dan memakai pemilik dari sesi", async () => {

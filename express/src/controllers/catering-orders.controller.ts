@@ -42,13 +42,7 @@ export class CateringOrdersController {
     };
 
     readonly getById = async (request: Request, response: Response): Promise<void> => {
-        const principal = response.locals.auth as AuthenticatedPrincipal | undefined;
-        if (!principal) {
-            throw new UnauthorizedError(
-                "AUTHENTICATION_REQUIRED",
-                "Session atau Bearer token diperlukan",
-            );
-        }
+        const principal = requirePrincipal(response);
         const { orderId } = parseRequest(orderIdParamsSchema, request.params);
         const data = await this.service.getById(orderId, principal.user.id);
         sendSuccess(response, 200, data);
