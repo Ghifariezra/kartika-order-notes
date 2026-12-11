@@ -1,4 +1,4 @@
-﻿# Kartika Order Notes — Frontend
+# Kartika Order Notes — Frontend
 
 Frontend application for **Kartika Order Notes**, an order-tracking tool for the Masakan Kartika catering business (Asah Capstone, team Polaris). Built with React, TypeScript, and Vite, and backed by the [Express API](../express/README.md). This is one part of the Kartika Order Notes monorepo; see the [root README](../README.md) for the overall architecture.
 
@@ -69,21 +69,21 @@ Frontend application for **Kartika Order Notes**, an order-tracking tool for the
 
 Environment variables are loaded by Vite according to the current mode (`pnpm dev` uses `development`, `pnpm build` uses `production`). Variables set in the shell or CI environment take precedence over values from files.
 
-| File                     | Used by      | Notes                                                                               |
-| ------------------------ | ------------ | ----------------------------------------------------------------------------------- |
-| `.env.example`           | Reference    | Template listing the supported variables. Copy it, do not edit it for local values. |
-| `.env.development.local` | `pnpm dev`   | Your local development values. Local files should not be committed.                 |
-| `.env.production`        | `pnpm build` | Values for the production build. Keep only public values in it.                     |
+| File                     | Used by      | Notes                                                                                                        |
+| ------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------ |
+| `.env.example`           | Reference    | Template listing the supported variables. Copy it, do not edit it for local values.                          |
+| `.env.development.local` | `pnpm dev`   | Your local development values. Local files should not be committed.                                          |
+| `.env.production`        | `pnpm build` | Optional local values for production builds (in CI, `VITE_API_BASE_URL` comes from workflow/repo variables). |
 
-| Variable            | Required | Description                                                                                                                           |
-| ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `VITE_API_BASE_URL` | **Yes**  | Base URL of the backend API. Injected at build time as `__API_BASE_URL__`. The Vite config throws an error if it is missing or empty. |
-| `API_PROXY_TARGET`  | No       | Dev only. When set, requests to `/api` made by the dev server are proxied to this target (with `changeOrigin` enabled).               |
+| Variable            | Required | Description                                                                                                                                                                                                                                                     |
+| ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_API_BASE_URL` | **Yes**  | Base URL of the backend API **including the `/api/v1` suffix** (because `src/api/client.ts` appends paths like `/auth/signin` and `/orders` directly). Injected at build time as `__API_BASE_URL__`. The Vite config throws an error if it is missing or empty. |
+| `API_PROXY_TARGET`  | No       | Dev only. When set, requests to `/api` made by the dev server are proxied to this target (with `changeOrigin` enabled).                                                                                                                                         |
 
 Example `.env.development.local`:
 
 ```ini
-VITE_API_BASE_URL=http://localhost:4000
+VITE_API_BASE_URL=http://localhost:4000/api/v1
 # API_PROXY_TARGET=http://localhost:4000
 ```
 
@@ -95,7 +95,7 @@ The backend lives in the sibling [`express`](../express/README.md) project and l
 
 **Option A: call the API directly**
 
-1. Set `VITE_API_BASE_URL` to the backend URL, for example `http://localhost:4000`.
+1. Set `VITE_API_BASE_URL` to the backend URL ending in `/api/v1`, for example `http://localhost:4000/api/v1`.
 2. Add the dev origin (`http://localhost:5173`) to `CORS_ORIGINS` in the backend `.env`. The backend uses a cookie session (`kartika_session`) and rejects untrusted origins on protected requests.
 
 **Option B: use the dev server proxy**
@@ -128,14 +128,22 @@ vite/
 ├── public/                  # Static assets
 ├── scripts/                 # Utility scripts (e.g. read-files.js)
 ├── src/
+│   ├── api/                 # Typed fetch client & endpoint wrappers (client, auth, orders, order-services, users)
 │   ├── components/
-│   │   └── ui/              # shadcn/ui components (generated, mostly unmodified)
+│   │   ├── auth/            # Auth guards & providers
+│   │   ├── layouts/         # App shell (desktop sidebar, mobile bottom nav)
+│   │   ├── orders/          # Order & service form/sheet components
+│   │   └── ui/              # shadcn/ui components (Base UI, generated)
+│   ├── features/
+│   │   ├── auth/            # Sign-in, sign-up pages & Zustand auth store
+│   │   ├── orders/          # Orders list, new order (chat/manual), service detail CRUD, validation
+│   │   ├── recap/           # Monthly recap view (mock data until GET /orders/recap is ready)
+│   │   └── users/           # Users management pages (gated by backend ENABLE_OPEN_API)
 │   ├── hooks/               # Custom React hooks
-│   ├── lib/                 # Utilities (e.g. lib/utils)
+│   ├── lib/                 # Utilities (api-error, utils)
 │   ├── index.css            # Tailwind entry and theme CSS variables
-│   └── router.tsx           # Route definitions
+│   └── router.tsx           # Hash router definitions (createHashRouter for GitHub Pages)
 ├── .env.example             # Env variable template
-├── .env.production          # Env values for the production build
 ├── biome.json               # Lint and format rules
 ├── components.json          # shadcn/ui configuration
 ├── index.html               # Vite HTML entry point
@@ -149,6 +157,12 @@ vite/
 `scripts/read-files.js` concatenates the contents of the source folders into a single `codebase-dump.txt` (handy for sharing the codebase with an AI assistant). The generated dump is not part of the application.
 
 The `@` alias points to `src/`, so imports look like `@/components/ui/button` or `@/lib/utils`. The alias is configured in `vite.config.ts`.
+
+### Routing & API Integration Status
+
+- Uses `createHashRouter` (`react-router-dom`) for static GitHub Pages compatibility; raw `<a href>` links should use `#/...`.
+- **Live & wired**: Auth (`/auth/*`), Orders list (`GET /orders`), Order Services CRUD (`/orders/:orderId/services/*`), and Users (`/users/*`, subject to backend `ENABLE_OPEN_API=true`).
+- **Pending wiring / backend**: `/orders/new` currently uses UI mockups (`POST /orders` is now live on Express and ready to wire; `POST /orders/parse-chat` + FastAPI are still pending), and `/recap` uses mock data awaiting `GET /orders/recap`.
 
 ## UI Components (shadcn/ui)
 
