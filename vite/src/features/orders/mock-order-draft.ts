@@ -1,8 +1,10 @@
+import { ApiRequestError } from '@/api/client'
 import type { MealPeriod, ServingStyle } from '@/api/order-services'
 import type { CreateCateringOrderInput, SourceChannel } from '@/api/orders'
 import type {
   ParseChatRequest,
   ParseChatResult,
+  ParseChatSimulationMode,
   ParsedOrderDraft,
   ParsedOrderMenuItemDraft,
 } from '@/api/parse-chat'
@@ -184,13 +186,31 @@ function buildMenuDraft(
 
 export async function simulateParseOrderChat(
   request: ParseChatRequest,
-  simulateFailure: boolean,
+  simulationMode: ParseChatSimulationMode = 'normal',
 ): Promise<ParseChatResult> {
-  await new Promise((resolve) => window.setTimeout(resolve, 550))
+  await new Promise((resolve) => setTimeout(resolve, 550))
 
-  if (simulateFailure) {
-    throw new Error(
-      'Layanan AI sedang tidak tersedia atau kuota habis. Silakan isi atau lanjutkan pengisian secara manual.',
+  if (simulationMode === 'service_unavailable') {
+    throw new ApiRequestError(
+      'Layanan AI sedang tidak aktif atau melewati batas waktu (503). Pesanan tetap dapat diisi dan disimpan melalui formulir manual.',
+      503,
+      'AI_SERVICE_UNAVAILABLE',
+    )
+  }
+
+  if (simulationMode === 'quota_exceeded') {
+    throw new ApiRequestError(
+      'Kuota layanan AI sedang habis (429). Pesanan tetap dapat diisi dan disimpan melalui formulir manual.',
+      429,
+      'AI_QUOTA_EXCEEDED',
+    )
+  }
+
+  if (simulationMode === 'rate_limited') {
+    throw new ApiRequestError(
+      'Terlalu banyak permintaan pembacaan chat dalam 1 menit (429). Tunggu sebentar sebelum mencoba lagi, atau isi formulir manual.',
+      429,
+      'RATE_LIMITED',
     )
   }
 

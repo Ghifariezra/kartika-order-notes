@@ -3,20 +3,30 @@ import {
   ArrowLeft,
   Calculator,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ClipboardPaste,
   Database,
   FileEdit,
   Info,
   MapPin,
   Plus,
+  RefreshCw,
   Sparkles,
   Trash2,
 } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { MealPeriod, ServingStyle } from '@/api/order-services'
 import { type CateringOrder, createCateringOrder, type SourceChannel } from '@/api/orders'
-import { PARSE_CHAT_MODE, PARSE_CHAT_RAW_CHAT_MAX, parseOrderChat } from '@/api/parse-chat'
+import {
+  classifyParseChatError,
+  PARSE_CHAT_MODE,
+  PARSE_CHAT_RAW_CHAT_MAX,
+  type ParseChatErrorInfo,
+  type ParseChatSimulationMode,
+  parseOrderChat,
+} from '@/api/parse-chat'
 import {
   MealPeriodBadge,
   MockupModeBanner,
@@ -30,7 +40,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Spinner } from '@/components/ui/spinner'
-import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import {
   buildCreateOrderPayload,
@@ -83,16 +92,25 @@ function UncertainFieldTag() {
 }
 
 export function OrderCreatePage() {
-  const [step, setStep] = useState<'paste' | 'review' | 'saved'>('paste')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const startsInManualMode = searchParams.get('mode') === 'manual'
+
+  const [step, setStep] = useState<'paste' | 'review' | 'saved'>(() =>
+    startsInManualMode ? 'review' : 'paste',
+  )
   const [rawChat, setRawChat] = useState('')
   const [sourceChannelHint, setSourceChannelHint] = useState<SourceChannel | undefined>(undefined)
-  const [simulateAiDown, setSimulateAiDown] = useState(false)
+  const [simulationMode, setSimulationMode] = useState<ParseChatSimulationMode>('normal')
   const [isParsing, setIsParsing] = useState(false)
-  const [parseError, setParseError] = useState('')
+  const [parseErrorInfo, setParseErrorInfo] = useState<ParseChatErrorInfo | null>(null)
   const [clarificationWarnings, setClarificationWarnings] = useState<string[]>([])
   const [warnings, setWarnings] = useState<string[]>([])
   const [uncertainKeys, setUncertainKeys] = useState<Set<string>>(() => new Set())
-  const [entrySource, setEntrySource] = useState<'ai' | 'manual'>('ai')
+  const [entrySource, setEntrySource] = useState<'ai' | 'manual'>(() =>
+    startsInManualMode ? 'manual' : 'ai',
+  )
+  const [manualFallbackReason, setManualFallbackReason] = useState('')
+  const [showChatReference, setShowChatReference] = useState(true)
 
   const [draft, setDraft] = useState<OrderDraft>(createEmptyOrderDraft)
   const [validationErrors, setValidationErrors] = useState<DraftValidationErrors>({})
@@ -112,19 +130,31 @@ export function OrderCreatePage() {
   async function handleParseChat() {
     const trimmed = rawChat.trim()
     if (!trimmed) {
-      setParseError('Tempel teks chat pesanan terlebih dahulu, atau pilih Isi Manual.')
+      setParseErrorInfo({
+        kind: 'validation',
+        title: 'Input chat tidak valid',
+        message: 'Tempel teks chat pesanan terlebih dahulu, atau pilih Isi Manual.',
+        showManualFallback: false,
+        showRetry: false,
+        inlineOnly: true,
+      })
       setClarificationWarnings([])
       return
     }
     if (trimmed.length > PARSE_CHAT_RAW_CHAT_MAX) {
-      setParseError(
-        `Teks chat maksimal ${PARSE_CHAT_RAW_CHAT_MAX.toLocaleString('id-ID')} karakter (saat ini ${trimmed.length.toLocaleString('id-ID')} karakter).`,
-      )
+      setParseErrorInfo({
+        kind: 'validation',
+        title: 'Input chat melebihi batas karakter',
+        message: `Teks chat maksimal ${PARSE_CHAT_RAW_CHAT_MAX.toLocaleString('id-ID')} karakter (saat ini ${trimmed.length.toLocaleString('id-ID')} karakter).`,
+        showManualFallback: false,
+        showRetry: false,
+        inlineOnly: true,
+      })
       setClarificationWarnings([])
       return
     }
 
-    setParseError('')
+    setParseErrorInfo(null)
     setClarificationWarnings([])
     setIsParsing(true)
     try {
@@ -133,7 +163,7 @@ export function OrderCreatePage() {
           raw_chat: rawChat,
           ...(sourceChannelHint ? { source_channel_hint: sourceChannelHint } : {}),
         },
-        { simulateFailure: simulateAiDown },
+        { simulationMode },
       )
 
       if (result.outcome === 'needs_clarification') {
@@ -153,28 +183,35 @@ export function OrderCreatePage() {
       setWarnings(result.warnings)
       setValidationErrors({})
       setSaveError('')
+      setManualFallbackReason('')
       setEntrySource('ai')
       setStep('review')
       window.scrollTo({ top: 0 })
     } catch (error) {
-      setParseError(
-        error instanceof Error
-          ? error.message
-          : 'Layanan AI tidak merespons. Gunakan formulir manual di bawah.',
-      )
+      setParseErrorInfo(classifyParseChatError(error))
     } finally {
       setIsParsing(false)
     }
   }
 
-  function handleOpenManualForm() {
-    setParseError('')
+  function handleOpenManualForm(reason = '') {
+    setParseErrorInfo(null)
     setClarificationWarnings([])
     setWarnings([])
     setUncertainKeys(new Set())
     setValidationErrors({})
     setSaveError('')
-    setDraft(createEmptyOrderDraft())
+    setManualFallbackReason(reason)
+    setShowChatReference(true)
+    const emptyDraft = createEmptyOrderDraft()
+    setDraft(
+      sourceChannelHint
+        ? {
+            ...emptyDraft,
+            source_channel: sourceChannelHint,
+          }
+        : emptyDraft,
+    )
     setEntrySource('manual')
     setStep('review')
     window.scrollTo({ top: 0 })
@@ -209,15 +246,22 @@ export function OrderCreatePage() {
   function resetAll() {
     setRawChat('')
     setSourceChannelHint(undefined)
-    setParseError('')
+    setSimulationMode('normal')
+    setParseErrorInfo(null)
     setClarificationWarnings([])
     setWarnings([])
     setUncertainKeys(new Set())
     setValidationErrors({})
     setSaveError('')
     setSavedOrder(null)
+    setManualFallbackReason('')
+    setShowChatReference(true)
     setDraft(createEmptyOrderDraft())
+    setEntrySource('ai')
     setStep('paste')
+    if (searchParams.get('mode') === 'manual') {
+      setSearchParams({}, { replace: true })
+    }
   }
 
   const trimmedChatLength = rawChat.trim().length
@@ -295,19 +339,33 @@ export function OrderCreatePage() {
                   </CardDescription>
                 </div>
 
-                <div className="flex min-h-10 items-center gap-2.5 rounded-xl border bg-muted/40 px-3 py-1.5">
-                  <Switch
-                    checked={simulateAiDown}
-                    id="simulate-ai-down-switch"
-                    onCheckedChange={(checked) => setSimulateAiDown(checked)}
-                    size="sm"
-                  />
+                <div className="flex flex-col gap-1 sm:items-end">
                   <Label
-                    className="cursor-pointer text-xs font-medium"
-                    htmlFor="simulate-ai-down-switch"
+                    className="text-xs text-muted-foreground"
+                    htmlFor="simulate-ai-mode-select"
                   >
-                    Simulasi AI Gagal
+                    Mode Simulasi AI (Dummy)
                   </Label>
+                  <NativeSelect
+                    className="w-full sm:w-56"
+                    id="simulate-ai-mode-select"
+                    onChange={(event) => {
+                      setSimulationMode(event.target.value as ParseChatSimulationMode)
+                      setParseErrorInfo(null)
+                    }}
+                    value={simulationMode}
+                  >
+                    <NativeSelectOption value="normal">Simulasi Normal (Dummy)</NativeSelectOption>
+                    <NativeSelectOption value="service_unavailable">
+                      Simulasi AI Mati (503)
+                    </NativeSelectOption>
+                    <NativeSelectOption value="quota_exceeded">
+                      Simulasi Kuota Habis (429)
+                    </NativeSelectOption>
+                    <NativeSelectOption value="rate_limited">
+                      Simulasi Rate Limit (429)
+                    </NativeSelectOption>
+                  </NativeSelect>
                 </div>
               </div>
             </CardHeader>
@@ -322,7 +380,7 @@ export function OrderCreatePage() {
                       onClick={() => {
                         setRawChat(preset.text)
                         setSourceChannelHint(preset.sourceChannel)
-                        setParseError('')
+                        setParseErrorInfo(null)
                         setClarificationWarnings([])
                       }}
                       size="sm"
@@ -349,17 +407,20 @@ export function OrderCreatePage() {
                   </span>
                 </div>
                 <Textarea
-                  aria-invalid={Boolean(parseError) || isChatTooLong}
+                  aria-invalid={Boolean(parseErrorInfo?.inlineOnly) || isChatTooLong}
                   className="min-h-44 bg-background leading-relaxed"
                   id="raw-chat-textarea"
                   onChange={(event) => {
                     setRawChat(event.target.value)
-                    if (parseError) setParseError('')
+                    if (parseErrorInfo) setParseErrorInfo(null)
                     if (clarificationWarnings.length > 0) setClarificationWarnings([])
                   }}
                   placeholder="Contoh: Pesan prasmanan 50 porsi hari Sabtu 12 Des jam 12 siang, nasi putih, soto ayam, di Jl. Melati No. 12..."
                   value={rawChat}
                 />
+                {parseErrorInfo?.inlineOnly ? (
+                  <p className="text-xs font-medium text-destructive">{parseErrorInfo.message}</p>
+                ) : null}
                 <p className="text-xs text-muted-foreground">
                   Teks chat hanya dipakai untuk pembacaan sementara dan tidak disimpan ke database.
                 </p>
@@ -376,7 +437,7 @@ export function OrderCreatePage() {
                       ))}
                     </ul>
                     <Button
-                      onClick={handleOpenManualForm}
+                      onClick={() => handleOpenManualForm('Chat belum cukup lengkap')}
                       size="sm"
                       type="button"
                       variant="outline"
@@ -388,21 +449,49 @@ export function OrderCreatePage() {
                 </Alert>
               ) : null}
 
-              {parseError ? (
-                <Alert variant="destructive">
-                  <AlertTriangle aria-hidden="true" className="size-4" />
-                  <AlertTitle>Pembacaan AI tidak tersedia</AlertTitle>
+              {parseErrorInfo && !parseErrorInfo.inlineOnly ? (
+                <Alert
+                  className={cn(
+                    parseErrorInfo.kind === 'rate_limited' &&
+                      'border-warning/40 bg-warning-muted text-foreground',
+                  )}
+                  variant={parseErrorInfo.kind === 'rate_limited' ? 'default' : 'destructive'}
+                >
+                  <AlertTriangle
+                    aria-hidden="true"
+                    className={cn(
+                      'size-4',
+                      parseErrorInfo.kind === 'rate_limited' && 'text-warning',
+                    )}
+                  />
+                  <AlertTitle>{parseErrorInfo.title}</AlertTitle>
                   <AlertDescription className="space-y-3 text-pretty">
-                    <p>{parseError}</p>
-                    <Button
-                      onClick={handleOpenManualForm}
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                    >
-                      <FileEdit aria-hidden="true" />
-                      <span>Isi Formulir Secara Manual</span>
-                    </Button>
+                    <p>{parseErrorInfo.message}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {parseErrorInfo.showManualFallback ? (
+                        <Button
+                          onClick={() => handleOpenManualForm(parseErrorInfo.title)}
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                        >
+                          <FileEdit aria-hidden="true" />
+                          <span>Isi Formulir Secara Manual</span>
+                        </Button>
+                      ) : null}
+                      {parseErrorInfo.showRetry ? (
+                        <Button
+                          disabled={isParsing}
+                          onClick={() => void handleParseChat()}
+                          size="sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <RefreshCw aria-hidden="true" />
+                          <span>Coba Lagi</span>
+                        </Button>
+                      ) : null}
+                    </div>
                   </AlertDescription>
                 </Alert>
               ) : null}
@@ -421,7 +510,7 @@ export function OrderCreatePage() {
                 <Button
                   className="h-11 sm:w-auto"
                   disabled={isParsing}
-                  onClick={handleOpenManualForm}
+                  onClick={() => handleOpenManualForm()}
                   size="lg"
                   type="button"
                   variant="outline"
@@ -469,6 +558,53 @@ export function OrderCreatePage() {
               </Badge>
             </div>
           </div>
+
+          {entrySource === 'manual' && manualFallbackReason ? (
+            <Alert className="border-primary/25 bg-primary/5 text-foreground">
+              <Info aria-hidden="true" className="size-4 text-primary" />
+              <AlertTitle>Mengisi Formulir Manual ({manualFallbackReason})</AlertTitle>
+              <AlertDescription className="text-pretty text-xs text-foreground/80">
+                Pengisian manual tetap tersambung ke penyimpanan database asli melalui POST
+                /api/v1/orders.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          {entrySource === 'manual' && rawChat.trim().length > 0 ? (
+            <Card className="py-0">
+              <CardHeader className="flex flex-row items-center justify-between gap-2 border-b py-3">
+                <div className="min-w-0 space-y-0.5">
+                  <CardTitle className="text-sm font-semibold">
+                    Referensi Teks Chat (Sementara)
+                  </CardTitle>
+                  <CardDescription className="text-pretty text-xs">
+                    Hanya tampil di layar untuk membantu pengisian manual dan tidak disimpan ke
+                    database.
+                  </CardDescription>
+                </div>
+                <Button
+                  onClick={() => setShowChatReference((prev) => !prev)}
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  {showChatReference ? (
+                    <ChevronUp aria-hidden="true" />
+                  ) : (
+                    <ChevronDown aria-hidden="true" />
+                  )}
+                  <span>{showChatReference ? 'Sembunyikan' : 'Tampilkan'}</span>
+                </Button>
+              </CardHeader>
+              {showChatReference ? (
+                <CardContent className="p-4">
+                  <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg border bg-muted/40 p-3 font-sans text-xs leading-relaxed">
+                    {rawChat}
+                  </pre>
+                </CardContent>
+              ) : null}
+            </Card>
+          ) : null}
 
           {warnings.length > 0 ? (
             <Alert className="border-warning/40 bg-warning-muted text-foreground">
