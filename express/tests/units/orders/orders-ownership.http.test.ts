@@ -36,6 +36,7 @@ function makeContext(ownedOrderIds: string[]) {
     const listCalls: Array<{ query: unknown; ownerId: string }> = [];
     const serviceCalls: string[] = [];
     const ownershipCalls: string[] = [];
+    const detailCalls: Array<{ orderId: string; ownerId: string }> = [];
 
     const ordersService: CateringOrdersUseCase = {
         list: async (query, ownerId) => {
@@ -54,6 +55,21 @@ function makeContext(ownedOrderIds: string[]) {
             updated_at: new Date("2026-12-01T00:00:00.000Z"),
             services: [],
         }),
+        getById: async (orderId, ownerId) => {
+            detailCalls.push({ orderId, ownerId });
+            return {
+                id: orderId,
+                user_id: ownerId,
+                event_label: null,
+                source_channel: null,
+                delivery_address: "Aula Contoh",
+                total_amount: null,
+                notes: null,
+                created_at: new Date("2026-12-01T00:00:00.000Z"),
+                updated_at: new Date("2026-12-01T00:00:00.000Z"),
+                services: [],
+            };
+        },
     };
     const servicesUseCase: OrderServicesUseCase = {
         list: async (orderId) => {
@@ -74,11 +90,14 @@ function makeContext(ownedOrderIds: string[]) {
         },
     };
 
+    const ownerGuard = requireOrderOwner(ownership);
+
     const app = createApp({
         authRouter: Router(),
         usersRouter: Router(),
         cateringOrdersRouter: createCateringOrdersRouter(
             new CateringOrdersController(ordersService),
+            ownerGuard,
         ),
         orderServicesRouter: createOrderServicesRouter(
             new OrderServicesController(servicesUseCase),
@@ -86,11 +105,11 @@ function makeContext(ownedOrderIds: string[]) {
         checkDatabase: async () => undefined,
         orderGuards: {
             requireAuth: requireAuth(authService),
-            requireOrderOwner: requireOrderOwner(ownership),
+            requireOrderOwner: ownerGuard,
         },
     });
 
-    return { app, listCalls, serviceCalls, ownershipCalls };
+    return { app, listCalls, serviceCalls, ownershipCalls, detailCalls };
 }
 
 const bearer = `Bearer ${TOKEN}`;
@@ -167,6 +186,52 @@ describe("Orders ownership guards", () => {
 
         expect(response.status).to.equal(404);
         expect(response.body.error.code).to.equal("ORDER_NOT_FOUND");
+    });
+
+    it("serves the detail of an order owned by the caller", async () => {
+        const context = makeContext(["1"]);
+
+        const response = await request(context.app)
+            .get("/api/v1/orders/1")
+            .set("Authorization", bearer);
+
+        expect(response.status).to.equal(200);
+        expect(response.body.data.id).to.equal("1");
+        expect(context.detailCalls).to.deep.equal([{ orderId: "1", ownerId: "7" }]);
+    });
+
+    it("returns 404 for another user's order detail without calling the use case", async () => {
+        const context = makeContext(["1"]);
+
+        const response = await request(context.app)
+            .get("/api/v1/orders/2")
+            .set("Authorization", bearer);
+
+        expect(response.status).to.equal(404);
+        expect(response.body.error.code).to.equal("ORDER_NOT_FOUND");
+        expect(context.detailCalls).to.have.length(0);
+    });
+
+    it("requires authentication for the order detail", async () => {
+        const context = makeContext(["1"]);
+
+        const response = await request(context.app).get("/api/v1/orders/1");
+
+        expect(response.status).to.equal(401);
+        expect(context.ownershipCalls).to.have.length(0);
+        expect(context.detailCalls).to.have.length(0);
+    });
+
+    it("rejects a malformed order detail ID before the ownership lookup", async () => {
+        const context = makeContext(["1"]);
+
+        const response = await request(context.app)
+            .get("/api/v1/orders/abc")
+            .set("Authorization", bearer);
+
+        expect(response.status).to.equal(400);
+        expect(response.body.error.code).to.equal("VALIDATION_ERROR");
+        expect(context.ownershipCalls).to.have.length(0);
     });
 
     it("rejects a malformed order ID before the ownership lookup", async () => {

@@ -38,13 +38,15 @@ const usersRouter = createUsersRouter(usersController);
 const cateringOrdersRepository = new PgCateringOrdersRepository(database);
 const cateringOrdersService = new CateringOrdersService(cateringOrdersRepository);
 const cateringOrdersController = new CateringOrdersController(cateringOrdersService);
-const cateringOrdersRouter = createCateringOrdersRouter(cateringOrdersController);
 
 const orderServicesRepository = new PgOrderServicesRepository(database);
 const orderServicesService = new OrderServicesService(orderServicesRepository);
 const orderServicesController = new OrderServicesController(orderServicesService);
 const orderServicesRouter = createOrderServicesRouter(orderServicesController);
 const orderOwnershipRepository = new PgOrderOwnershipRepository(database);
+const ownerGuard = requireOrderOwner(orderOwnershipRepository);
+
+const cateringOrdersRouter = createCateringOrdersRouter(cateringOrdersController, ownerGuard);
 
 export const app = createApp({
     authRouter,
@@ -54,6 +56,6 @@ export const app = createApp({
     checkDatabase: async () => database.query("SELECT 1"),
     orderGuards: {
         requireAuth: requireAuth(authService),
-        requireOrderOwner: requireOrderOwner(orderOwnershipRepository),
+        requireOrderOwner: ownerGuard,
     },
 });
