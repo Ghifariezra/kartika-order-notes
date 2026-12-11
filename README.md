@@ -1,4 +1,4 @@
-﻿# Kartika Order Notes
+# Kartika Order Notes
 
 Aplikasi web pencatatan pesanan catering terpusat untuk Masakan Kartika (Asah 2026, tim Polaris, A26-CS163).
 
@@ -26,10 +26,10 @@ Aplikasi web pencatatan pesanan catering terpusat untuk Masakan Kartika (Asah 20
 | [`vite/`](vite/README.md) | Frontend (tempel chat, formulir koreksi, daftar, rekap) | React, TypeScript, Vite | pnpm |
 | [`express/`](express/README.md) | Backend API (validasi, autentikasi, database, rekap) | Node.js, TypeScript, Express, PostgreSQL | pnpm |
 | `fastapi/` | Layanan AI pembaca chat (REST API) | Python, FastAPI | pip + venv |
-| `data-science/` | Pekerjaan data science tim | - | - |
-| `postman/` | Postman collection `Asah Capstone` (folder `Express` dan `FastAPI`) | Postman | - |
-| `scripts/` | Script utilitas tingkat repositori | - | - |
+| `data-science/` | Dataset & pekerjaan data science tim | - | - |
+| [`express/postman/`](express/postman/README-POSTMAN-EXPRESS.md) | Postman collection `Asah Capstone` (folder `Express` dan `FastAPI`) | Postman | - |
 | `.github/` | Konfigurasi GitHub (workflow CI/CD) | GitHub Actions | - |
+| [`express/docs/api-contract.md`](express/docs/api-contract.md) | Skema data & kontrak API bersama | Markdown | - |
 | [`PANDUAN_PENGGUNAAN.md`](PANDUAN_PENGGUNAAN.md) | Panduan penggunaan lengkap | - | - |
 
 Setiap folder layanan punya README sendiri yang menjelaskan setup, environment variable, dan referensi API secara rinci.
@@ -82,8 +82,8 @@ pip install -r requirements.txt
 
 Catatan penting sebelum menjalankan:
 
-- Isi `DIRECT_URL` (koneksi PostgreSQL) di `express/.env` sebelum `pnpm db:migrate`.
-- Isi `VITE_API_BASE_URL` di `vite/.env.development.local`. Frontend tidak akan jalan jika variable ini kosong.
+- Isi kredensial Neon (`USER_NEON`, `PASS_NEON`, `POLLER_NEON` yang mengandung `-pooler`, dan `DB_NEON`) di `express/.env` sebelum `pnpm db:migrate` — `DATABASE_URL` dan `DIRECT_URL` diturunkan otomatis oleh `env.config.ts`.
+- Isi `VITE_API_BASE_URL` di `vite/.env.development.local` (wajib berakhiran `/api/v1`, misalnya `http://localhost:4000/api/v1`). Frontend tidak akan jalan jika variable ini kosong.
 - Tambahkan `http://localhost:5173` ke `CORS_ORIGINS` di `express/.env` agar frontend boleh memanggil backend.
 - Jika `pnpm install` menampilkan `ERR_PNPM_IGNORED_BUILDS`, jalankan `pnpm approve-builds` di folder tersebut.
 
@@ -121,14 +121,14 @@ Catatan penting sebelum menjalankan:
 
 ## API Testing (Postman)
 
-Import collection `Asah Capstone` dari folder `postman/` (atau `express/postman/`). Folder `Express` berisi test untuk Orders, Users, Auth, dan health check. Folder `FastAPI` masih kosong.
+Import collection `Asah Capstone` dari folder `express/postman/`. Folder `Express` berisi test untuk Orders, Users, Auth, dan health check. Folder `FastAPI` masih kosong.
 
-Sebelum menjalankan Collection Runner, buat data parent dengan seed script (hanya untuk database development/testing):
+Sebelum menjalankan Collection Runner, buat data parent milik akun owner dengan seed script (hanya untuk database development/testing; tanpa `--owner`, order seed punya `user_id IS NULL` dan tidak dapat diakses lewat API):
 
 ```powershell
 cd express
-pnpm tsx scripts/seed-postman.ts           # buat seed
-pnpm tsx scripts/seed-postman.ts --remove  # hapus seed
+pnpm tsx scripts/seed-postman.ts --owner postman.owner@example.com  # buat/claim seed
+pnpm tsx scripts/seed-postman.ts --remove                           # hapus seed
 ```
 
 Penjelasan teknik test (EP, BVA, decision table) ada di [`express/postman/README-POSTMAN-EXPRESS.md`](express/postman/README-POSTMAN-EXPRESS.md).
@@ -136,12 +136,13 @@ Penjelasan teknik test (EP, BVA, decision table) ada di [`express/postman/README
 ## Deployment
 
 - **Frontend (`vite/`)**: di-deploy ke GitHub Pages lewat GitHub Actions, dengan base path `/kartika-order-notes/`. URL backend produksi dibaca dari `VITE_API_BASE_URL` saat build.
-- **Backend (`express/`)**: build dengan `pnpm build`, jalankan dengan `pnpm start`. Pastikan `NODE_ENV=production`, `DIRECT_URL`, dan `CORS_ORIGINS` (termasuk origin GitHub Pages, yaitu origin tanpa path seperti `https://<username>.github.io`) sudah diset.
+- **Backend (`express/`)**: build dengan `pnpm build`, jalankan dengan `pnpm start` (CI di `main` otomatis menjalankan test, `pnpm db:migrate`, dan deploy ke Render). Pastikan `NODE_ENV=production`, kredensial Neon (`USER_NEON`, `PASS_NEON`, `POLLER_NEON`, `DB_NEON`), `AUTH_JWT_SECRET`, `COOKIE_SESSION_KEYS`, dan `CORS_ORIGINS` (termasuk origin GitHub Pages tanpa path seperti `https://<username>.github.io`) sudah diset.
 - **Database**: PostgreSQL di Neon.
 
 ## Dokumentasi Lengkap
 
 - [`express/README.md`](express/README.md): setup backend, environment variable, referensi endpoint, format response, dan testing.
+- [`express/docs/api-contract.md`](express/docs/api-contract.md): skema database & kontrak API bersama (Express, Vite, FastAPI).
 - [`vite/README.md`](vite/README.md): setup frontend, environment variable, koneksi ke backend, shadcn/ui, dan deployment.
 - [`PANDUAN_PENGGUNAAN.md`](PANDUAN_PENGGUNAAN.md): panduan penggunaan per layanan, alur migrasi database, testing, alur Git, dan troubleshooting.
 
