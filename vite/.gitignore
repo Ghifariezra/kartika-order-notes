@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 
 scripts/
+coverage/
+test-results/
+playwright-report/
