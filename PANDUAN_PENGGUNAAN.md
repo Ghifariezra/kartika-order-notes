@@ -19,8 +19,10 @@ Asah-Capstone/
 ├── express/
 │   ├── src/                 # Kode sumber (entrypoint: src/index.ts)
 │   ├── db/                  # File database (migrasi di db/migrations/)
-│   ├── scripts/             # Script bantu (migrate.ts)
-│   ├── tests/               # Test Mocha (tests/integrations/, dll.)
+│   ├── docs/                # Kontrak API & skema data (api-contract.md)
+│   ├── postman/             # Postman collection & dokumentasi API test
+│   ├── scripts/             # Script bantu (migrate.ts, seed-postman.ts)
+│   ├── tests/               # Test Mocha (tests/units/, tests/integrations/, dll.)
 │   ├── reports/             # Hasil laporan test dan coverage
 │   ├── biome.json           # Konfigurasi lint dan format
 │   ├── .mocharc.json        # Konfigurasi Mocha
@@ -33,7 +35,8 @@ Asah-Capstone/
 │   ├── public/
 │   ├── index.html
 │   ├── vite.config.ts
-│   └── eslint.config.js
+│   ├── biome.json           # Konfigurasi lint dan format
+│   └── .env.example         # Contoh environment
 ├── fastapi/
 │   ├── app/                 # Kode sumber
 │   ├── requirements.txt
@@ -75,9 +78,10 @@ File `.env` tidak ikut ter-commit. Buat dari contoh:
 ```powershell
 Copy-Item express\.env.example express\.env
 Copy-Item fastapi\.env.example fastapi\.env
+Copy-Item vite\.env.example vite\.env.development.local
 ```
 
-Isi nilai sesuai kebutuhan (connection string database, secret, dll).
+Isi nilai sesuai kebutuhan: untuk Express isi kredensial Neon (`USER_NEON`, `PASS_NEON`, `POLLER_NEON` yang mengandung `-pooler`, `DB_NEON`), `AUTH_JWT_SECRET`, `COOKIE_SESSION_KEYS`, dan `CORS_ORIGINS`; untuk Vite isi `VITE_API_BASE_URL` (wajib berakhiran `/api/v1`, misalnya `http://localhost:4000/api/v1`).
 
 Khusus Express, ada tambahan `express\.env.test` yang dipakai saat menjalankan test (`NODE_ENV=test`). Isinya harus mengarah ke **database test**, bukan database utama.
 
@@ -120,7 +124,8 @@ GET http://localhost:4000/api/v1/health
 | Perintah | Fungsi |
 |----------|--------|
 | `pnpm dev` | Jalankan server dengan auto-reload |
-| `pnpm start` | Jalankan server sekali |
+| `pnpm start` | Jalankan server sekali (`dist/index.js`) |
+| `pnpm build` | Compile TypeScript ke `dist/` + resolve alias `@/` |
 | `pnpm typecheck` | Cek tipe TypeScript (`tsc`) |
 | `pnpm lint` | Cek kode dengan Biome |
 | `pnpm lint:fix` | Cek dan perbaiki otomatis |
@@ -129,8 +134,8 @@ GET http://localhost:4000/api/v1/health
 | `pnpm test` | Jalankan semua test (Mocha, `NODE_ENV=test`) |
 | `pnpm test:report` | Test dengan laporan HTML (Mochawesome) |
 | `pnpm test:coverage` | Test dengan laporan coverage (c8) |
-| `pnpm verify` | Lint fix, typecheck, migrasi, lalu test |
-| `pnpm ci` | Versi CI: `biome ci`, typecheck, lalu test report |
+| `pnpm verify` | Lint fix, typecheck, build, lalu test |
+| `pnpm run ci` | Versi CI: `biome ci`, typecheck, lalu test report |
 
 > `pnpm verify` menjalankan `lint:fix`, yang **mengubah file** jika ada yang perlu dirapikan. Periksa `git diff` sebelum commit.
 
@@ -146,7 +151,7 @@ Jika tidak ada yang baru, outputnya `Tidak ada migrasi baru`.
 
 Menambah migrasi baru:
 
-1. Buat file SQL baru dengan nomor berikutnya, misalnya `003_nama_perubahan.sql`.
+1. Buat file SQL baru dengan nomor berikutnya, misalnya `007_nama_perubahan.sql`.
 2. Jalankan `pnpm db:migrate`.
 3. Jangan mengubah file migrasi yang sudah pernah diterapkan atau di-push. Buat migrasi baru.
 
@@ -201,9 +206,12 @@ Dev server berjalan di **http://localhost:5173** (default Vite).
 | `pnpm dev` | Dev server dengan hot reload |
 | `pnpm build` | Cek tipe (`tsc -b`) lalu build produksi ke `dist/` |
 | `pnpm preview` | Pratinjau hasil build |
-| `pnpm lint` | Jalankan ESLint |
+| `pnpm check` | Cek lint, format, dan urutan import (Biome) |
+| `pnpm check:write` | Cek dan perbaiki otomatis (Biome) |
+| `pnpm lint` | Jalankan Biome lint |
+| `pnpm format` | Format kode dengan Biome |
 
-Jika frontend memanggil backend, arahkan ke `http://localhost:4000` dan pastikan CORS di Express mengizinkan origin `http://localhost:5173`.
+Set `VITE_API_BASE_URL` di `vite/.env.development.local` berakhiran `/api/v1` (misalnya `http://localhost:4000/api/v1`, atau `/api/v1` dengan `API_PROXY_TARGET=http://localhost:4000`), dan pastikan `CORS_ORIGINS` di Express mengizinkan origin `http://localhost:5173`.
 
 ---
 
@@ -263,6 +271,7 @@ git status
 git checkout -b feat/nama-fitur
 # ... kerjakan perubahan ...
 cd express; pnpm verify; cd ..     # jika menyentuh backend
+# cd vite; pnpm check; pnpm build; cd ..  # jika menyentuh frontend
 git add .
 git commit -m "feat(express): add order endpoint"
 git push -u origin feat/nama-fitur
