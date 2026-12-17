@@ -8,7 +8,7 @@ import {
   listOrderServices,
   updateOrderService,
 } from '@/api/order-services'
-import { listCateringOrders } from '@/api/orders'
+import { createCateringOrder, getCateringOrder, listCateringOrders } from '@/api/orders'
 import { createUser, deactivateUser, getUser, listUsers, updateUser } from '@/api/users'
 import { callAt, mockFetch, okResponse } from '../helpers/http'
 
@@ -78,6 +78,33 @@ describe('api/orders', () => {
     expect(callAt(fetchMock).url).toBe(
       `${API_BASE_URL}/orders?date_from=2026-01-01&date_to=2026-01-31`,
     )
+  })
+
+  it('getCateringOrder GET /orders/:id dengan encode id', async () => {
+    await getCateringOrder('o/1')
+    expect(callAt(fetchMock).url).toBe(`${API_BASE_URL}/orders/o%2F1`)
+  })
+
+  it('createCateringOrder POST /orders dengan body JSON', async () => {
+    await createCateringOrder({
+      delivery_address: 'Jl. Melati No. 1',
+      services: [
+        {
+          service_date: '2026-12-20',
+          meal_period: 'siang',
+          portion_count: 50,
+          menu_items: [{ item_name: 'Nasi putih', sort_order: 1 }],
+        },
+      ],
+    })
+
+    const { url, init } = callAt(fetchMock)
+    expect(url).toBe(`${API_BASE_URL}/orders`)
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      delivery_address: 'Jl. Melati No. 1',
+      services: [{ meal_period: 'siang', portion_count: 50 }],
+    })
   })
 })
 
