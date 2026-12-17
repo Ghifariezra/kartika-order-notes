@@ -10,11 +10,10 @@ import {
   Users,
   Wallet,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
-import type { CateringOrder } from '@/api/orders'
-import { fetchAllUserOrders, RECAP_DATA_SOURCE } from '@/api/recap'
+import { getMonthlyRecap, type MonthlyRecapResult, RECAP_DATA_SOURCE } from '@/api/recap'
 import { SourceChannelBadge } from '@/components/orders/order-badges'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -29,15 +28,13 @@ import {
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { getApiErrorMessage } from '@/lib/api-error'
+import { formatDateShortId, formatMonthLabelId, formatRupiah } from '@/lib/formatters'
 import {
-  buildMonthlyRecapFromOrders,
-  getAvailableOrderMonths,
   getCurrentYearMonthJakarta,
   isValidYearMonth,
   shiftYearMonth,
-} from '@/features/recap/recap-calculator'
-import { getApiErrorMessage } from '@/lib/api-error'
-import { formatDateShortId, formatMonthLabelId, formatRupiah } from '@/lib/formatters'
+} from '@/lib/recap-calculator'
 import { cn } from '@/lib/utils'
 
 const chartConfig = {
@@ -49,23 +46,38 @@ const chartConfig = {
 
 export function RecapPage() {
   const [selectedMonth, setSelectedMonth] = useState(getCurrentYearMonthJakarta)
-  const [orders, setOrders] = useState<CateringOrder[]>([])
+  const [recapResult, setRecapResult] = useState<MonthlyRecapResult | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
-  const [truncated, setTruncated] = useState(false)
   const requestIdRef = useRef(0)
+  const hasUserSelectedMonthRef = useRef(false)
+  const hasAutoSelectedRef = useRef(false)
 
-  const loadOrders = useCallback(async () => {
+  const loadRecap = useCallback(async (month: string) => {
     const requestId = ++requestIdRef.current
     setIsLoading(true)
     setErrorMessage('')
     try {
-      const result = await fetchAllUserOrders()
+      const result = await getMonthlyRecap({ from: month, to: month })
       if (requestIdRef.current !== requestId) return
-      setOrders(result.orders)
-      setTruncated(result.truncated)
+
+      const currentItem = result.recap.items[0]
+      if (
+        !hasAutoSelectedRef.current &&
+        !hasUserSelectedMonthRef.current &&
+        (!currentItem || currentItem.orders === 0) &&
+        result.availableMonths.length > 0
+      ) {
+        hasAutoSelectedRef.current = true
+        setSelectedMonth(result.availableMonths[0])
+        return
+      }
+
+      hasAutoSelectedRef.current = true
+      setRecapResult(result)
     } catch (error) {
       if (requestIdRef.current !== requestId) return
+      setRecapResult(null)
       setErrorMessage(getApiErrorMessage(error))
     } finally {
       if (requestIdRef.current === requestId) {
@@ -75,20 +87,20 @@ export function RecapPage() {
   }, [])
 
   useEffect(() => {
-    void loadOrders()
+    void loadRecap(selectedMonth)
     return () => {
       requestIdRef.current += 1
     }
-  }, [loadOrders])
+  }, [loadRecap, selectedMonth])
 
-  const availableMonths = useMemo(() => getAvailableOrderMonths(orders).slice(0, 6), [orders])
+  function selectMonthManually(nextMonth: string) {
+    hasUserSelectedMonthRef.current = true
+    setSelectedMonth(nextMonth)
+  }
 
-  const { recap, breakdownByMonth } = useMemo(
-    () => buildMonthlyRecapFromOrders(orders, selectedMonth, selectedMonth),
-    [orders, selectedMonth],
-  )
+  const availableMonths = recapResult ? recapResult.availableMonths.slice(0, 6) : []
 
-  const current = recap.items[0] ?? {
+  const current = recapResult?.recap.items[0] ?? {
     month: selectedMonth,
     orders: 0,
     portions: 0,
@@ -97,7 +109,7 @@ export function RecapPage() {
     by_serving_style: { prasmanan: 0, nasi_kotak: 0, lainnya: 0, tidak_disebutkan: 0 },
   }
 
-  const breakdown = breakdownByMonth[selectedMonth] ?? {
+  const breakdown = recapResult?.breakdownByMonth[selectedMonth] ?? {
     byChannel: { whatsapp: 0, tiktok: 0, langsung: 0, lainnya: 0, tidak_disebutkan: 0 },
     orders: [],
   }
@@ -131,7 +143,7 @@ export function RecapPage() {
         <div className="flex w-full items-center gap-2 sm:w-auto">
           <Button
             aria-label="Bulan sebelumnya"
-            onClick={() => setSelectedMonth((prev) => shiftYearMonth(prev, -1))}
+            onClick={() => selectMonthManually(shiftYearMonth(selectedMonth, -1))}
             size="icon-lg"
             type="button"
             variant="outline"
@@ -144,7 +156,7 @@ export function RecapPage() {
             onChange={(event) => {
               const nextValue = event.target.value
               if (isValidYearMonth(nextValue)) {
-                setSelectedMonth(nextValue)
+                selectMonthManually(nextValue)
               }
             }}
             type="month"
@@ -152,7 +164,7 @@ export function RecapPage() {
           />
           <Button
             aria-label="Bulan berikutnya"
-            onClick={() => setSelectedMonth((prev) => shiftYearMonth(prev, 1))}
+            onClick={() => selectMonthManually(shiftYearMonth(selectedMonth, 1))}
             size="icon-lg"
             type="button"
             variant="outline"
@@ -162,7 +174,7 @@ export function RecapPage() {
           <Button
             aria-label="Muat ulang data rekap"
             disabled={isLoading}
-            onClick={() => void loadOrders()}
+            onClick={() => void loadRecap(selectedMonth)}
             size="icon-lg"
             type="button"
             variant="outline"
@@ -181,7 +193,9 @@ export function RecapPage() {
           <AlertDescription className="text-pretty text-xs text-foreground/80">
             Angka rekap dihitung langsung dari pesanan asli Anda (GET /api/v1/orders) sesuai aturan
             kontrak GET /api/v1/orders/recap yang masih dalam pengembangan di backend.
-            {truncated ? ' Menampilkan agregasi dari 5.000 pesanan terbaru.' : ''}
+            {recapResult?.truncated
+              ? ` Menampilkan agregasi dari ${recapResult.maxAggregatedOrders.toLocaleString('id-ID')} pesanan terbaru.`
+              : ''}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -192,7 +206,7 @@ export function RecapPage() {
           {availableMonths.map((month) => (
             <Button
               key={month}
-              onClick={() => setSelectedMonth(month)}
+              onClick={() => selectMonthManually(month)}
               size="sm"
               type="button"
               variant={month === selectedMonth ? 'default' : 'outline'}
@@ -209,7 +223,12 @@ export function RecapPage() {
           <AlertTitle>Gagal memuat data rekap bulanan</AlertTitle>
           <AlertDescription className="space-y-3 text-pretty">
             <p>{errorMessage}</p>
-            <Button onClick={() => void loadOrders()} size="sm" type="button" variant="outline">
+            <Button
+              onClick={() => void loadRecap(selectedMonth)}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
               <RefreshCw aria-hidden="true" />
               <span>Coba lagi</span>
             </Button>
@@ -236,7 +255,7 @@ export function RecapPage() {
             </CardContent>
           </Card>
         </div>
-      ) : (
+      ) : recapResult && !errorMessage ? (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
             <Card className="py-0">
@@ -387,7 +406,7 @@ export function RecapPage() {
                         </p>
                       </div>
                       <div className="col-span-2 rounded-xl border p-2.5 sm:col-span-1">
-                        <p className="text-xs text-muted-foreground">Belum dicatat</p>
+                        <p className="text-xs text-muted-foreground">Sumber belum dicatat</p>
                         <p className="mt-0.5 text-base font-semibold tabular-nums">
                           {breakdown.byChannel.tidak_disebutkan}
                         </p>
@@ -451,7 +470,7 @@ export function RecapPage() {
             </Card>
           ) : null}
         </>
-      )}
+      ) : null}
     </section>
   )
 }

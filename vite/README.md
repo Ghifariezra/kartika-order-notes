@@ -1,4 +1,4 @@
-﻿# Kartika Order Notes — Frontend
+# Kartika Order Notes — Frontend
 
 Frontend application for **Kartika Order Notes**, an order-tracking tool for the Masakan Kartika catering business (Asah Capstone, team Polaris). Built with React, TypeScript, and Vite, and backed by the [Express API](../express/README.md). This is one part of the Kartika Order Notes monorepo; see the [root README](../README.md) for the overall architecture.
 
@@ -128,10 +128,15 @@ vite/
 ├── public/                  # Static assets
 ├── scripts/                 # Utility scripts (e.g. read-files.js)
 ├── src/
-│   ├── components/
-│   │   └── ui/              # shadcn/ui components (generated, mostly unmodified)
+│   ├── api/                 # Typed fetch client & endpoint wrappers (client, auth, orders, order-services, recap, users)
+│   ├── components/          # Shared auth, layout, order, and shadcn/ui components
+│   ├── features/
+│   │   ├── auth/            # Sign-in, sign-up pages & Zustand auth store
+│   │   ├── orders/          # Orders list, new order, service detail CRUD
+│   │   ├── recap/           # Monthly recap view (live aggregation from GET /orders until GET /orders/recap is ready)
+│   │   └── users/           # Users management pages (gated by backend ENABLE_OPEN_API)
 │   ├── hooks/               # Custom React hooks
-│   ├── lib/                 # Utilities (e.g. lib/utils)
+│   ├── lib/                 # Utilities (api-error, formatters, recap-calculator, utils)
 │   ├── index.css            # Tailwind entry and theme CSS variables
 │   └── router.tsx           # Route definitions
 ├── .env.example             # Env variable template

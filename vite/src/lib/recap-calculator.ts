@@ -125,7 +125,10 @@ export function getAvailableOrderMonths(orders: readonly CateringOrder[]): strin
 export function parseRupiahBigInt(value: string | number | null | undefined): bigint {
   if (value === null || value === undefined || value === '') return 0n
   const raw = typeof value === 'number' ? Math.trunc(value).toString() : value.trim()
-  if (!/^\d+$/.test(raw)) return 0n
+  if (!/^\d+$/.test(raw)) {
+    console.warn('[recap] Mengabaikan total_amount non-integer:', value)
+    return 0n
+  }
   return BigInt(raw)
 }
 
