@@ -1,8 +1,18 @@
-import { ArrowLeft, CheckCircle2, Clock, Pencil, Plus, Trash2, Utensils } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Clock,
+  MapPin,
+  Pencil,
+  Plus,
+  Trash2,
+  Utensils,
+} from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { deleteOrderService, listOrderServices, type OrderService } from '@/api/order-services'
-import { MealPeriodBadge } from '@/components/orders/order-badges'
+import { deleteOrderService, type OrderService } from '@/api/order-services'
+import { type CateringOrder, getCateringOrder } from '@/api/orders'
+import { MealPeriodBadge, SourceChannelBadge } from '@/components/orders/order-badges'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -24,6 +34,7 @@ import { OrderServiceFormSheet } from '@/features/orders/order-service-form-shee
 import { getApiErrorMessage } from '@/lib/api-error'
 import {
   formatDateLongId,
+  formatDateShortId,
   formatRupiah,
   getMealPeriodAccentClass,
   getServingStyleLabel,
@@ -44,10 +55,11 @@ function isValidOrderId(value: string): boolean {
 
 export function OrderServicesPage() {
   const { orderId = '' } = useParams()
-  const [services, setServices] = useState<OrderService[]>([])
+  const [order, setOrder] = useState<CateringOrder | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
   const [feedbackMessage, setFeedbackMessage] = useState('')
+  const requestIdRef = useRef(0)
 
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editingService, setEditingService] = useState<OrderService | null>(null)
@@ -55,9 +67,10 @@ export function OrderServicesPage() {
 
   const validOrderId = isValidOrderId(orderId)
 
-  const loadServices = useCallback(async () => {
+  const loadOrder = useCallback(async () => {
+    const requestId = ++requestIdRef.current
     if (!validOrderId) {
-      setServices([])
+      setOrder(null)
       setErrorMessage('Order ID harus berupa BIGINT positif yang valid.')
       setIsLoading(false)
       return
@@ -65,18 +78,27 @@ export function OrderServicesPage() {
     setIsLoading(true)
     setErrorMessage('')
     try {
-      const result = await listOrderServices(orderId)
-      setServices(sortServicesChronologically(result))
+      const result = await getCateringOrder(orderId)
+      if (requestId === requestIdRef.current) {
+        setOrder(result)
+      }
     } catch (error) {
-      setErrorMessage(getApiErrorMessage(error))
+      if (requestId === requestIdRef.current) {
+        setOrder(null)
+        setErrorMessage(getApiErrorMessage(error))
+      }
     } finally {
-      setIsLoading(false)
+      if (requestId === requestIdRef.current) {
+        setIsLoading(false)
+      }
     }
   }, [orderId, validOrderId])
 
   useEffect(() => {
-    void loadServices()
-  }, [loadServices])
+    void loadOrder()
+  }, [loadOrder])
+
+  const services = useMemo(() => sortServicesChronologically(order?.services ?? []), [order])
 
   const totalPortions = useMemo(
     () => services.reduce((sum, item) => sum + item.portion_count, 0),
@@ -99,7 +121,7 @@ export function OrderServicesPage() {
         ? 'Jadwal makan baru berhasil ditambahkan.'
         : 'Perubahan jadwal makan berhasil disimpan.',
     )
-    void loadServices()
+    void loadOrder()
   }
 
   async function handleDelete(serviceId: string) {
@@ -108,7 +130,9 @@ export function OrderServicesPage() {
     setFeedbackMessage('')
     try {
       await deleteOrderService(orderId, serviceId)
-      setServices((prev) => prev.filter((item) => item.id !== serviceId))
+      setOrder((prev) =>
+        prev ? { ...prev, services: prev.services.filter((item) => item.id !== serviceId) } : null,
+      )
       setFeedbackMessage('Jadwal makan berhasil dihapus.')
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error))
@@ -130,8 +154,10 @@ export function OrderServicesPage() {
         <div className="space-y-1">
           <p className="text-xs font-semibold uppercase text-primary">Detail Jadwal Pesanan</p>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-balance text-2xl font-semibold sm:text-3xl">Order #{orderId}</h1>
-            {!isLoading && !errorMessage ? (
+            <h1 className="text-balance text-2xl font-semibold sm:text-3xl">
+              {order?.event_label || `Pesanan #${orderId}`}
+            </h1>
+            {!isLoading && !errorMessage && order ? (
               <Badge className="tabular-nums" variant="secondary">
                 {services.length} jadwal · {totalPortions.toLocaleString('id-ID')} porsi
               </Badge>
@@ -142,7 +168,7 @@ export function OrderServicesPage() {
           </p>
         </div>
 
-        {validOrderId ? (
+        {validOrderId && !isLoading && !errorMessage && order !== null ? (
           <Button
             className="h-11 w-full sm:w-auto"
             onClick={openCreateSheet}
@@ -154,6 +180,56 @@ export function OrderServicesPage() {
           </Button>
         ) : null}
       </div>
+
+      {!isLoading && !errorMessage && order ? (
+        <Card className="py-0">
+          <CardContent className="space-y-3 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-medium text-muted-foreground tabular-nums">
+                ORDER #{order.id} · Dibuat {formatDateShortId(order.created_at)}
+              </p>
+              <SourceChannelBadge channel={order.source_channel} />
+            </div>
+
+            <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
+              <MapPin
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground/80"
+              />
+              <span className="text-pretty">{order.delivery_address}</span>
+            </p>
+
+            <dl className="grid grid-cols-2 gap-3 border-t pt-3 sm:grid-cols-3">
+              <div>
+                <dt className="text-xs text-muted-foreground">Total nominal</dt>
+                <dd className="mt-0.5 text-sm font-semibold tabular-nums">
+                  {formatRupiah(order.total_amount, 'Belum ditentukan')}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Jumlah jadwal</dt>
+                <dd className="mt-0.5 text-sm font-medium tabular-nums">
+                  {services.length} jadwal
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Total porsi</dt>
+                <dd className="mt-0.5 text-sm font-medium tabular-nums">
+                  {totalPortions.toLocaleString('id-ID')} porsi
+                </dd>
+              </div>
+            </dl>
+
+            {order.notes ? (
+              <Alert>
+                <AlertDescription className="text-pretty text-xs">
+                  Catatan pesanan: {order.notes}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
 
       {feedbackMessage ? (
         <Alert className="border-success/35 bg-success-muted text-foreground">
