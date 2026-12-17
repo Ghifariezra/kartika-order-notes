@@ -88,21 +88,21 @@ Aturan implementasi **[PROPOSED]**: setiap `UPDATE catering_orders` wajib menyer
 | `POST /auth/signup`, `/auth/signin`, `/auth/login` | [EXISTING] | publik + rate limit |
 | `GET /auth/me`, `POST /auth/logout` | [EXISTING] | `requireAuth` |
 | `GET /orders` | [EXISTING] | `requireAuth` |
+| `POST /orders` | [EXISTING] | `requireAuth` |
+| `GET /orders/:orderId` | [EXISTING] | `requireAuth` + `requireOrderOwner` |
 | `GET/POST /orders/:orderId/services` | [EXISTING] | `requireAuth` + `requireOrderOwner` |
 | `GET/PATCH/DELETE /orders/:orderId/services/:serviceId` | [EXISTING] | `requireAuth` + `requireOrderOwner` |
-| `POST /orders` | [SCHEMA ONLY] `createCateringOrderSchema` | `requireAuth` |
 | `GET /orders/recap` | [SCHEMA ONLY] `recapQuerySchema` | `requireAuth` |
-| `POST /orders/parse-chat` | [PROPOSED] | `requireAuth` + rate limit |
-| `GET /orders/:orderId` | [PROPOSED] | `requireAuth` + `requireOrderOwner` |
+| `POST /orders/parse-chat` | [SCHEMA ONLY] `parseChatRequestSchema` | `requireAuth` + rate limit |
 | `PATCH /orders/:orderId` | [SCHEMA ONLY] `updateCateringOrderSchema` | `requireAuth` + `requireOrderOwner` |
 | `DELETE /orders/:orderId` | [PROPOSED] | `requireAuth` + `requireOrderOwner` |
 
 ### 3.2 Aturan routing (wajib)
 - Di `catering-orders.route.ts`, urutan route: `GET /recap` dan `POST /parse-chat` **sebelum** `/:orderId`. Jika terbalik, `"recap"` terbaca sebagai `orderId` dan gagal `VALIDATION_ERROR`.
-- Pada `app.factory.ts`, `/api/v1/orders` hanya melewati `requireAuth`; `requireOrderOwner` saat ini hanya dipasang untuk `/orders/:orderId/services`. Maka `GET/PATCH/DELETE /:orderId` wajib dipasang `requireOrderOwner` langsung di route (router menerima guard dari composition root).
+- Pada `app.factory.ts`, `/api/v1/orders` hanya melewati `requireAuth`; `requireOrderOwner` dipasang di level app untuk `/orders/:orderId/services` dan langsung di `catering-orders.route.ts` untuk `GET /:orderId` (via `createCateringOrdersRouter(controller, requireOrderOwner)`). Maka `PATCH/DELETE /:orderId` (saat ditambahkan nanti) wajib memasang `requireOrderOwner` langsung di `catering-orders.route.ts`.
 - Semua query data milik user wajib di-scope `user_id = response.locals.auth.user.id`.
 
-### 3.3 `POST /api/v1/orders` — simpan pesanan lengkap
+### 3.3 `POST /api/v1/orders` **[EXISTING]** — simpan pesanan lengkap
 Body = `createCateringOrderSchema`. `user_id` TIDAK dikirim client; controller mengisinya dari sesi. Header + semua `services` + semua `menu_items` disimpan dalam **satu transaksi** (gagal sebagian = rollback seluruhnya). `sort_order` kosong diisi urutan array (index + 1).
 
 Request:
@@ -153,9 +153,9 @@ Response `201`: objek `CateringOrderRecord` (sama dengan satu item `GET /orders`
 Backend TIDAK memvalidasi `total_amount` terhadap jumlah `service_amount` (lihat keputusan 4).
 
 ### 3.4 `GET / PATCH / DELETE /api/v1/orders/:orderId`
-- `GET`: satu `CateringOrderRecord` lengkap dengan `services[]` dan `menu_items[]`.
-- `PATCH`: `updateCateringOrderSchema` (`event_label`, `source_channel`, `delivery_address`, `total_amount`, `notes`; minimal satu field, `{}` → `400 VALIDATION_ERROR`). Hanya header; jadwal dan menu diubah lewat endpoint `/services`. Response `200` = `CateringOrderRecord` terbaru.
-- `DELETE`: `200 { "success": true, "data": { "id": "101", "deleted": true } }`. Cascade ke `order_services` dan `order_menu_items`.
+- `GET` **[EXISTING]**: satu `CateringOrderRecord` lengkap dengan `services[]` dan `menu_items[]`.
+- `PATCH` **[SCHEMA ONLY]**: `updateCateringOrderSchema` (`event_label`, `source_channel`, `delivery_address`, `total_amount`, `notes`; minimal satu field, `{}` → `400 VALIDATION_ERROR`). Hanya header; jadwal dan menu diubah lewat endpoint `/services`. Response `200` = `CateringOrderRecord` terbaru.
+- `DELETE` **[PROPOSED]**: `200 { "success": true, "data": { "id": "101", "deleted": true } }`. Cascade ke `order_services` dan `order_menu_items`.
 
 ### 3.5 `GET /api/v1/orders/recap`
 Query: `?from=2026-10&to=2026-12`, keduanya wajib `YYYY-MM`, `from <= to` (`recapQuerySchema`).
