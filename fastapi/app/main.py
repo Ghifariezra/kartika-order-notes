@@ -365,7 +365,7 @@ MEAL_PERIOD_ORDER = {"pagi": 0, "siang": 1, "malam": 2, None: 3}
 UNCERTAIN_FIELD_PATTERN = re.compile(
     r"^(?:event_label|source_channel|delivery_address|total_amount|notes"
     r"|services\[\d+\]\.(?:service_date|meal_period|ready_time|portion_count|serving_style"
-    r"|package_name|unit_price|service_amount|notes|menu_items"
+    r"|package_name|unit_price|service_amount|notes"
     r"|menu_items\[\d+\]\.(?:item_name|quantity|quantity_unit|notes)))$"
 )
 _SERVICE_IDX_PREFIX_RE = re.compile(r"^services\[(\d+)\](.*)$")
@@ -553,9 +553,9 @@ def parse_with_rules(prep: PreprocessResult, *, source_channel_hint: SourceChann
 
     extra_uncertain, extra_warnings = [], []
     addr_m = _ADDRESS_RE.search(prep.sanitized_text) or _JL_ADDRESS_RE.search(prep.sanitized_text)
-    delivery_address = addr_m.group(1).strip(" .")[:500] if addr_m else None
+    delivery_address = (addr_m.group(1).strip(" .")[:500] or None) if addr_m else None
     ev_m = _EVENT_RE.search(prep.sanitized_text)
-    event_label = ev_m.group(1).strip(" .,\n")[:160] if ev_m else None
+    event_label = (ev_m.group(1).strip(" .,\n")[:160] or None) if ev_m else None
     tot_m = _TOTAL_AMOUNT_RE.search(prep.sanitized_text)
     total_amount = _parse_rupiah(tot_m.group(1), tot_m.group(2)) if tot_m else None
 
@@ -590,7 +590,7 @@ def parse_with_rules(prep: PreprocessResult, *, source_channel_hint: SourceChann
         ss_m = _SERVING_STYLE_RE.search(block)
         serving_style = ("prasmanan" if ("prasmanan" in ss_m.group(1).lower() or "buffet" in ss_m.group(1).lower()) else "nasi_kotak") if ss_m else None
         pkg_m = _PACKAGE_RE.search(block)
-        package_name = pkg_m.group(1).strip()[:120] if pkg_m else None
+        package_name = (pkg_m.group(1).strip()[:120] or None) if pkg_m else None
         up_m = list(_UNIT_PRICE_RE.finditer(block))
         unit_price = _parse_rupiah(up_m[-1].group(1), up_m[-1].group(2)) if up_m else None
         menu_items = _extract_menu_items(block)
@@ -682,7 +682,7 @@ ATURAN KETAT:
 5. NOMINAL: Ubah "25k"/"28rb"/"2,4jt" ke integer rupiah. JANGAN mengalikan portion_count * unit_price sendiri jika total tidak tertulis eksplisit.
 6. MENU: "nasi" berdiri sendiri -> "Nasi putih". quantity & quantity_unit item HANYA diisi jika berbeda dari portion_count sesi (mis. "5 ekor gurame").
 7. PRIVASI: Jangan pernah menyalin [NAMA_DISAMARKAN] atau [NOMOR_DISAMARKAN] ke event_label atau delivery_address.
-8. FORMAT `uncertain_fields`: HANYA gunakan path persis seperti `delivery_address`, `total_amount`, `event_label`, `services[0].service_date`, `services[0].meal_period`, `services[0].ready_time`, `services[0].portion_count`, `services[0].serving_style`, `services[0].unit_price`, `services[0].menu_items`, atau `services[0].menu_items[0].quantity`.
+8. FORMAT `uncertain_fields`: HANYA gunakan path persis seperti `delivery_address`, `total_amount`, `event_label`, `services[0].service_date`, `services[0].meal_period`, `services[0].ready_time`, `services[0].portion_count`, `services[0].serving_style`, `services[0].unit_price`, atau `services[0].menu_items[0].quantity`.
 """
 
 
@@ -825,11 +825,19 @@ def parse_with_openrouter(prep: PreprocessResult, *, source_channel_hint: Source
     except Exception as exc:
         raise AiServiceUnavailableError(f"Output model AI tidak memenuhi skema: {exc}") from exc
 
+    raw_uncertain = data.get("uncertain_fields")
+    raw_warnings = data.get("warnings")
+    extra_uncertain = list(raw_uncertain) if isinstance(raw_uncertain, list) else []
+    extra_warnings = (
+        [str(w).strip() for w in raw_warnings if str(w).strip()]
+        if isinstance(raw_warnings, list)
+        else ([raw_warnings.strip()] if isinstance(raw_warnings, str) and raw_warnings.strip() else [])
+    )
     return finalize_parse_response(
         draft,
         source_channel_hint=source_channel_hint,
-        extra_uncertain=list(data.get("uncertain_fields") or []),
-        extra_warnings=[str(w) for w in (data.get("warnings") or []) if str(w).strip()],
+        extra_uncertain=extra_uncertain,
+        extra_warnings=extra_warnings,
     )
 
 
