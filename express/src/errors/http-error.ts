@@ -45,3 +45,15 @@ export class UnauthorizedError extends HttpError {
         super(401, code, message);
     }
 }
+
+export class TooManyRequestsError extends HttpError {
+    constructor(code: string, message: string) {
+        super(429, code, message);
+    }
+}
+
+export class ServiceUnavailableError extends HttpError {
+    constructor(code: string, message: string) {
+        super(503, code, message);
+    }
+}

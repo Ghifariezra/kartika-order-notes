@@ -21,17 +21,11 @@ import type { MealPeriod, ServingStyle } from '@/api/order-services'
 import { type CateringOrder, createCateringOrder, type SourceChannel } from '@/api/orders'
 import {
   classifyParseChatError,
-  PARSE_CHAT_MODE,
   PARSE_CHAT_RAW_CHAT_MAX,
   type ParseChatErrorInfo,
-  type ParseChatSimulationMode,
   parseOrderChat,
 } from '@/api/parse-chat'
-import {
-  MealPeriodBadge,
-  MockupModeBanner,
-  SourceChannelBadge,
-} from '@/components/orders/order-badges'
+import { MealPeriodBadge, SourceChannelBadge } from '@/components/orders/order-badges'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -100,7 +94,6 @@ export function OrderCreatePage() {
   )
   const [rawChat, setRawChat] = useState('')
   const [sourceChannelHint, setSourceChannelHint] = useState<SourceChannel | undefined>(undefined)
-  const [simulationMode, setSimulationMode] = useState<ParseChatSimulationMode>('normal')
   const [isParsing, setIsParsing] = useState(false)
   const [parseErrorInfo, setParseErrorInfo] = useState<ParseChatErrorInfo | null>(null)
   const [clarificationWarnings, setClarificationWarnings] = useState<string[]>([])
@@ -158,13 +151,10 @@ export function OrderCreatePage() {
     setClarificationWarnings([])
     setIsParsing(true)
     try {
-      const result = await parseOrderChat(
-        {
-          raw_chat: trimmed,
-          ...(sourceChannelHint ? { source_channel_hint: sourceChannelHint } : {}),
-        },
-        { simulationMode },
-      )
+      const result = await parseOrderChat({
+        raw_chat: trimmed,
+        ...(sourceChannelHint ? { source_channel_hint: sourceChannelHint } : {}),
+      })
 
       if (result.outcome === 'needs_clarification') {
         setClarificationWarnings(
@@ -246,7 +236,6 @@ export function OrderCreatePage() {
   function resetAll() {
     setRawChat('')
     setSourceChannelHint(undefined)
-    setSimulationMode('normal')
     setParseErrorInfo(null)
     setClarificationWarnings([])
     setWarnings([])
@@ -309,70 +298,27 @@ export function OrderCreatePage() {
         <Badge variant="outline">Langkah {step === 'paste' ? '1' : '2'} dari 2</Badge>
       </div>
 
-      <MockupModeBanner
-        description="Tombol Simpan langsung menyimpan pesanan ke database via POST /api/v1/orders. Bagian Baca Chat AI masih memakai simulasi lokal (dummy) sampai endpoint POST /api/v1/orders/parse-chat tersedia."
-        title="Simpan Pesanan Aktif (API Asli) · Pembacaan AI Masih Simulasi Dummy"
-      />
-
       {step === 'paste' ? (
         <div className="space-y-4">
           <Card className="py-0">
             <CardHeader className="border-b py-4 sm:py-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <ClipboardPaste aria-hidden="true" className="size-4 text-primary" />
-                      <span>1. Tempel Teks Chat</span>
-                    </CardTitle>
-                    {PARSE_CHAT_MODE === 'dummy' ? (
-                      <Badge
-                        className="border-warning/50 bg-warning-muted text-warning"
-                        variant="outline"
-                      >
-                        Simulasi AI (Dummy)
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <CardDescription className="text-pretty">
-                    Pilih contoh cepat untuk demonstrasi atau tempel chat pesanan langsung.
-                  </CardDescription>
-                </div>
-
-                <div className="flex flex-col gap-1 sm:items-end">
-                  <Label
-                    className="text-xs text-muted-foreground"
-                    htmlFor="simulate-ai-mode-select"
-                  >
-                    Mode Simulasi AI (Dummy)
-                  </Label>
-                  <NativeSelect
-                    className="w-full sm:w-56"
-                    id="simulate-ai-mode-select"
-                    onChange={(event) => {
-                      setSimulationMode(event.target.value as ParseChatSimulationMode)
-                      setParseErrorInfo(null)
-                    }}
-                    value={simulationMode}
-                  >
-                    <NativeSelectOption value="normal">Simulasi Normal (Dummy)</NativeSelectOption>
-                    <NativeSelectOption value="service_unavailable">
-                      Simulasi AI Mati (503)
-                    </NativeSelectOption>
-                    <NativeSelectOption value="quota_exceeded">
-                      Simulasi Kuota Habis (429)
-                    </NativeSelectOption>
-                    <NativeSelectOption value="rate_limited">
-                      Simulasi Rate Limit (429)
-                    </NativeSelectOption>
-                  </NativeSelect>
-                </div>
+              <div className="space-y-1">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ClipboardPaste aria-hidden="true" className="size-4 text-primary" />
+                  <span>1. Tempel Teks Chat</span>
+                </CardTitle>
+                <CardDescription className="text-pretty">
+                  Pilih contoh cepat untuk mencoba atau tempel chat pesanan langsung dari WhatsApp /
+                  TikTok.
+                </CardDescription>
               </div>
             </CardHeader>
 
             <CardContent className="space-y-4 p-4 sm:p-6">
               <div className="space-y-2">
-                <p className="text-xs font-medium text-muted-foreground">Contoh chat dummy:</p>
+                <p className="text-xs font-medium text-muted-foreground">
+                  Contoh chat cepat untuk dicoba:
+                </p>
                 <div className="flex flex-wrap gap-2">
                   {CHAT_PRESETS.map((preset) => (
                     <Button
@@ -505,7 +451,7 @@ export function OrderCreatePage() {
                   type="button"
                 >
                   {isParsing ? <Spinner /> : <Sparkles aria-hidden="true" />}
-                  <span>{isParsing ? 'Membaca isi chat...' : 'Baca Chat dengan AI (Dummy)'}</span>
+                  <span>{isParsing ? 'Membaca isi chat...' : 'Baca Chat dengan AI'}</span>
                 </Button>
                 <Button
                   className="h-11 sm:w-auto"
@@ -547,7 +493,7 @@ export function OrderCreatePage() {
                 </Badge>
               ) : null}
               <Badge variant="secondary">
-                {entrySource === 'ai' ? 'Hasil Simulasi AI (Bisa Diedit)' : 'Mode Isi Manual'}
+                {entrySource === 'ai' ? 'Hasil Pembacaan AI (Bisa Diedit)' : 'Mode Isi Manual'}
               </Badge>
               <Badge
                 className="gap-1 border-success/40 bg-success-muted text-success"

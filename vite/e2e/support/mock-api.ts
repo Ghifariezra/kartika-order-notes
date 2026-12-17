@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test'
+import type { ParseChatResult } from '../../src/api/parse-chat'
 
 export const API_URL = 'http://127.0.0.1:4010'
 
@@ -13,6 +14,48 @@ export const testSession = {
 
 const emptyPage = { items: [], pagination: { page: 1, limit: 10, total: 0, total_pages: 0 } }
 
+const defaultParseResult: ParseChatResult = {
+  outcome: 'parsed',
+  uncertain_fields: ['delivery_address'],
+  warnings: ['Alamat pengiriman belum disebutkan di chat.'],
+  draft: {
+    event_label: 'Rapat Guru',
+    source_channel: 'whatsapp',
+    delivery_address: null,
+    total_amount: 1_250_000,
+    notes: null,
+    services: [
+      {
+        service_date: '2026-12-20',
+        meal_period: 'siang',
+        ready_time: '12:00',
+        portion_count: 50,
+        serving_style: 'nasi_kotak',
+        package_name: 'Paket A',
+        unit_price: 25_000,
+        service_amount: 1_250_000,
+        notes: null,
+        menu_items: [
+          {
+            item_name: 'Nasi putih',
+            quantity: null,
+            quantity_unit: null,
+            sort_order: 1,
+            notes: null,
+          },
+          {
+            item_name: 'Ayam bakar',
+            quantity: null,
+            quantity_unit: null,
+            sort_order: 2,
+            notes: null,
+          },
+        ],
+      },
+    ],
+  },
+}
+
 function ok(data: unknown) {
   return { success: true, data }
 }
@@ -26,6 +69,10 @@ interface MockApiOptions {
   authenticated?: boolean
   /** Kalau diisi, POST /auth/signin ditolak dengan 401 + pesan ini. */
   signInError?: string
+  /** Handler opsional untuk POST /orders/parse-chat. */
+  parseChatHandler?: (body: unknown) => { status: number; body: unknown }
+  /** ID pesanan hasil mock POST /orders. */
+  createdOrderId?: string
 }
 
 /**
@@ -77,6 +124,69 @@ export async function mockApi(page: Page, options: MockApiOptions = {}) {
 
       case 'GET /orders':
         return json(200, ok(emptyPage))
+
+      case 'POST /orders/parse-chat': {
+        if (options.parseChatHandler) {
+          const parsedBody = request.postDataJSON()
+          const result = options.parseChatHandler(parsedBody)
+          return json(result.status, result.body)
+        }
+        return json(200, ok(defaultParseResult))
+      }
+
+      case 'POST /orders': {
+        const body = (request.postDataJSON() ?? {}) as Record<string, unknown>
+        const services = Array.isArray(body.services) ? body.services : []
+        const orderId = options.createdOrderId ?? '201'
+        const nowIso = '2026-12-18T03:00:00.000Z'
+        return json(
+          201,
+          ok({
+            id: orderId,
+            user_id: testUser.id,
+            event_label: body.event_label ?? null,
+            source_channel: body.source_channel ?? null,
+            delivery_address: body.delivery_address ?? '',
+            total_amount: typeof body.total_amount === 'number' ? String(body.total_amount) : null,
+            notes: body.notes ?? null,
+            created_at: nowIso,
+            updated_at: nowIso,
+            services: services.map((svc, idx) => {
+              const s = svc as Record<string, unknown>
+              const items = Array.isArray(s.menu_items) ? s.menu_items : []
+              return {
+                id: String(301 + idx),
+                order_id: orderId,
+                service_date: s.service_date,
+                meal_period: s.meal_period,
+                ready_time: s.ready_time ?? null,
+                portion_count: s.portion_count,
+                serving_style: s.serving_style ?? null,
+                package_name: s.package_name ?? null,
+                unit_price: typeof s.unit_price === 'number' ? String(s.unit_price) : null,
+                service_amount:
+                  typeof s.service_amount === 'number' ? String(s.service_amount) : null,
+                notes: s.notes ?? null,
+                created_at: nowIso,
+                updated_at: nowIso,
+                menu_items: items.map((item, itemIdx) => {
+                  const m = item as Record<string, unknown>
+                  return {
+                    id: String(401 + itemIdx),
+                    service_id: String(301 + idx),
+                    item_name: m.item_name,
+                    quantity: typeof m.quantity === 'number' ? String(m.quantity) : null,
+                    quantity_unit: m.quantity_unit ?? null,
+                    sort_order: itemIdx + 1,
+                    notes: m.notes ?? null,
+                    created_at: nowIso,
+                  }
+                }),
+              }
+            }),
+          }),
+        )
+      }
 
       case 'GET /users':
         return json(200, ok(emptyPage))

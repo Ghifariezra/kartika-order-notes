@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { type Options, rateLimit } from "express-rate-limit";
+import { ipKeyGenerator, type Options, rateLimit } from "express-rate-limit";
 import { sendError } from "@/utils/http-response.js";
 
 export type RateLimiterOptions = Partial<Options> & { windowMs: number; limit: number };
@@ -47,4 +47,18 @@ export function createAuthRateLimiters(): AuthRateLimiters {
         }),
         signUp: createRateLimiter({ windowMs: 60 * 60_000, limit: 5, skip: skipInTest }),
     };
+}
+
+/** Batas per-user (fallback ke IP) untuk pemanggilan AI parser chat: 10 req/menit. */
+export function createParseChatRateLimiter(): RequestHandler {
+    return createRateLimiter({
+        windowMs: 60_000,
+        limit: 10,
+        skip: skipInTest,
+        keyGenerator: (request, response) => {
+            const userId = (response.locals.auth as { user?: { id?: string } } | undefined)?.user
+                ?.id;
+            return userId ? `user:${userId}` : ipKeyGenerator(request.ip ?? "127.0.0.1");
+        },
+    });
 }

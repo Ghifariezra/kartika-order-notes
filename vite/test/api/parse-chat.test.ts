@@ -1,10 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiRequestError } from '@/api/client'
+import { API_BASE_URL, ApiRequestError } from '@/api/client'
 import {
   classifyParseChatError,
-  type ParseChatSimulationMode,
+  PARSE_CHAT_MODE,
+  PARSE_CHAT_TIMEOUT_MS,
+  type ParseChatResult,
   parseOrderChat,
 } from '@/api/parse-chat'
+import { callAt, errorResponse, mockFetch, okResponse } from '../helpers/http'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('classifyParseChatError', () => {
   it.each([
@@ -29,22 +36,82 @@ describe('classifyParseChatError', () => {
   })
 })
 
-describe('parseOrderChat mode simulasi', () => {
-  afterEach(() => {
-    vi.useRealTimers()
+describe('parseOrderChat mode live', () => {
+  it('menggunakan PARSE_CHAT_MODE = live dan mengirim POST /orders/parse-chat dengan credentials', async () => {
+    expect(PARSE_CHAT_MODE).toBe('live')
+    expect(PARSE_CHAT_TIMEOUT_MS).toBeGreaterThanOrEqual(30_000)
+
+    const sampleResult: ParseChatResult = {
+      outcome: 'parsed',
+      uncertain_fields: ['delivery_address'],
+      warnings: ['Alamat pengiriman belum disebutkan.'],
+      draft: {
+        event_label: 'Rapat Kerja',
+        source_channel: 'whatsapp',
+        delivery_address: null,
+        total_amount: null,
+        notes: null,
+        services: [
+          {
+            service_date: '2026-12-20',
+            meal_period: 'siang',
+            ready_time: '12:00',
+            portion_count: 50,
+            serving_style: 'nasi_kotak',
+            package_name: null,
+            unit_price: null,
+            service_amount: null,
+            notes: null,
+            menu_items: [],
+          },
+        ],
+      },
+    }
+
+    const fetchMock = mockFetch()
+    fetchMock.mockResolvedValueOnce(okResponse(sampleResult))
+
+    const result = await parseOrderChat({
+      raw_chat: 'Pesan 50 porsi nasi kotak',
+      source_channel_hint: 'whatsapp',
+    })
+
+    const { url, init } = callAt(fetchMock)
+    expect(url).toBe(`${API_BASE_URL}/orders/parse-chat`)
+    expect(init.method).toBe('POST')
+    expect(init.credentials).toBe('include')
+    expect(JSON.parse(init.body as string)).toEqual({
+      raw_chat: 'Pesan 50 porsi nasi kotak',
+      source_channel_hint: 'whatsapp',
+    })
+    expect(result).toEqual(sampleResult)
   })
 
-  it.each<[ParseChatSimulationMode, number, string]>([
-    ['service_unavailable', 503, 'AI_SERVICE_UNAVAILABLE'],
-    ['quota_exceeded', 429, 'AI_QUOTA_EXCEEDED'],
-    ['rate_limited', 429, 'RATE_LIMITED'],
-  ])('mode %s melempar %i %s', async (simulationMode, status, code) => {
-    vi.useFakeTimers()
-    const assertion = expect(
-      parseOrderChat({ raw_chat: 'pesan 10 porsi' }, { simulationMode }),
-    ).rejects.toMatchObject({ statusCode: status, code })
+  it.each([
+    [503, 'AI_SERVICE_UNAVAILABLE', 'Layanan AI mati', 'service_unavailable', true, true],
+    [429, 'AI_QUOTA_EXCEEDED', 'Kuota habis', 'quota_exceeded', true, false],
+    [429, 'RATE_LIMITED', 'Terlalu banyak permintaan', 'rate_limited', true, true],
+    [400, 'VALIDATION_ERROR', 'raw_chat wajib diisi', 'validation', false, false],
+  ])(
+    'melempar ApiRequestError %i %s dan terpetakan untuk UI fallback',
+    async (status, code, message, expectedKind, expectedFallback, expectedRetry) => {
+      const fetchMock = mockFetch()
+      fetchMock.mockResolvedValueOnce(errorResponse(status, code, message))
 
-    await vi.runAllTimersAsync()
-    await assertion
-  })
+      let caught: unknown
+      try {
+        await parseOrderChat({ raw_chat: 'Pesan 10 porsi' })
+      } catch (error) {
+        caught = error
+      }
+
+      expect(caught).toBeInstanceOf(ApiRequestError)
+      expect(caught).toMatchObject({ statusCode: status, code, message })
+      expect(classifyParseChatError(caught)).toMatchObject({
+        kind: expectedKind,
+        showManualFallback: expectedFallback,
+        showRetry: expectedRetry,
+      })
+    },
+  )
 })
