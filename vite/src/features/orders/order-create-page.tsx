@@ -160,7 +160,7 @@ export function OrderCreatePage() {
     try {
       const result = await parseOrderChat(
         {
-          raw_chat: rawChat,
+          raw_chat: trimmed,
           ...(sourceChannelHint ? { source_channel_hint: sourceChannelHint } : {}),
         },
         { simulationMode },

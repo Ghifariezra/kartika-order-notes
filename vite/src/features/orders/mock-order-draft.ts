@@ -553,16 +553,13 @@ export function computeServiceSubtotal(portionCount: string, unitPrice: string):
 export function computeOrderTotalFromServices(services: DraftOrderService[]): number | null {
   if (services.length === 0) return null
   let sum = 0
-  let hasAnyAmount = false
   for (const service of services) {
     const raw = service.service_amount.trim()
-    if (!raw) continue
+    if (!raw) return null
     const amount = Number(raw)
     if (!isValidNonNegativeInt(amount)) return null
     sum += amount
-    hasAnyAmount = true
   }
-  if (!hasAnyAmount) return null
   return Number.isSafeInteger(sum) ? sum : null
 }
 
@@ -713,23 +710,33 @@ export function buildCreateOrderPayload(draft: OrderDraft): CreateCateringOrderI
     delivery_address: draft.delivery_address.trim(),
     total_amount: draft.total_amount.trim() ? Number(draft.total_amount) : null,
     notes: draft.notes.trim() || null,
-    services: sortedServices.map((service) => ({
-      service_date: service.service_date,
-      meal_period: service.meal_period as MealPeriod,
-      ready_time: service.ready_time.trim() || null,
-      portion_count: Number(service.portion_count),
-      serving_style: service.serving_style || null,
-      package_name: service.package_name.trim() || null,
-      unit_price: service.unit_price.trim() ? Number(service.unit_price) : null,
-      service_amount: service.service_amount.trim() ? Number(service.service_amount) : null,
-      notes: service.notes.trim() || null,
-      menu_items: service.menu_items.map((item, idx) => ({
-        item_name: item.item_name.trim(),
-        quantity: item.quantity.trim() ? Number(item.quantity) : null,
-        quantity_unit: item.quantity_unit.trim() || null,
-        sort_order: idx + 1,
-        notes: item.notes.trim() || null,
-      })),
-    })),
+    services: sortedServices.map((service) => {
+      if (
+        service.meal_period !== 'pagi' &&
+        service.meal_period !== 'siang' &&
+        service.meal_period !== 'malam'
+      ) {
+        throw new Error('Jadwal makan wajib dipilih sebelum membuat payload.')
+      }
+
+      return {
+        service_date: service.service_date,
+        meal_period: service.meal_period,
+        ready_time: service.ready_time.trim() || null,
+        portion_count: Number(service.portion_count),
+        serving_style: service.serving_style || null,
+        package_name: service.package_name.trim() || null,
+        unit_price: service.unit_price.trim() ? Number(service.unit_price) : null,
+        service_amount: service.service_amount.trim() ? Number(service.service_amount) : null,
+        notes: service.notes.trim() || null,
+        menu_items: service.menu_items.map((item, idx) => ({
+          item_name: item.item_name.trim(),
+          quantity: item.quantity.trim() ? Number(item.quantity) : null,
+          quantity_unit: item.quantity_unit.trim() || null,
+          sort_order: idx + 1,
+          notes: item.notes.trim() || null,
+        })),
+      }
+    }),
   }
 }
