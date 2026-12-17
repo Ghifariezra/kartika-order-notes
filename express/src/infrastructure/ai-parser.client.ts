@@ -22,6 +22,10 @@ export class HttpAiParserClient implements AiParserClient {
     private readonly fetchImpl: typeof fetch;
 
     constructor(config: HttpAiParserClientConfig) {
+        const parsedBase = new URL(config.baseUrl);
+        if (parsedBase.protocol !== "http:" && parsedBase.protocol !== "https:") {
+            throw new Error("AI_SERVICE_URL harus menggunakan protokol http:// atau https://");
+        }
         this.endpointUrl = `${config.baseUrl.replace(/\/+$/, "")}/api/v1/parse-order-chat`;
         this.internalKey = config.internalKey ?? "";
         this.timeoutMs = config.timeoutMs ?? DEFAULT_AI_TIMEOUT_MS;
@@ -46,6 +50,7 @@ export class HttpAiParserClient implements AiParserClient {
                 method: "POST",
                 headers,
                 body: JSON.stringify(input),
+                redirect: "error",
                 signal: controller.signal,
             });
         } catch {

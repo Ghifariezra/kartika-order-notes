@@ -61,10 +61,17 @@ describe("HttpAiParserClient", () => {
 
         expect(capturedUrl).to.equal("https://ai.example.test/api/v1/parse-order-chat");
         expect(capturedInit?.method).to.equal("POST");
+        expect(capturedInit?.redirect).to.equal("error");
         expect(
             ((capturedInit?.headers ?? {}) as Record<string, string>)["X-Internal-Key"],
         ).to.equal("secret-key");
         expect(result).to.deep.equal(validParsedPayload);
+    });
+
+    it("menolak baseUrl dengan protokol selain http:// atau https://", () => {
+        expect(() => new HttpAiParserClient({ baseUrl: "file:///etc/passwd" })).to.throw(
+            "AI_SERVICE_URL harus menggunakan protokol http:// atau https://",
+        );
     });
 
     it("memetakan HTTP 429 ke TooManyRequestsError AI_QUOTA_EXCEEDED", async () => {
