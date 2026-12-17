@@ -14,7 +14,7 @@ Panduan singkat dan praktis ini dibuat untuk **Pak Gerry** dan tim dapur **Masak
 
 ## Langkah 1: Masuk atau Daftar Akun
 
-1. Buka link aplikasi Kartika Order Notes di browser HP atau laptop.
+1. Buka aplikasi Kartika Order Notes di browser HP atau laptop melalui tautan: https://ghifariezra.github.io/kartika-order-notes/.
 2. Jika belum punya akun, pilih **Daftar** lalu isi nama lengkap, email, dan kata sandi (minimal 12 karakter).
 3. Jika sudah punya akun, masuk menggunakan email dan kata sandi.
 4. Sesi login berlaku 7 hari selama tidak menekan **Keluar dari akun**.
@@ -75,5 +75,5 @@ Jika muncul pemberitahuan **"Layanan AI sedang tidak tersedia"** atau **"Kuota l
 
 ## Catatan Privasi & Keamanan Data
 
-- **Teks chat asli pelanggan tidak disimpan ke database.** Teks chat hanya dipakai sementara saat pembacaan/pengisian formulir dan nomor HP/nama kontak pelanggan disamarkan terlebih dahulu sebelum diproses AI.
-- Hindari menuliskan nomor telepon atau nama lengkap pribadi pelanggan pada kolom **Label acara** atau catatan jika tidak diperlukan.
+- **Teks chat asli pelanggan tidak disimpan ke database.** Teks chat hanya dipakai sementara saat pembacaan/pengisian formulir; sebelum dikirim ke AI, sistem berupaya menyamarkan pola nomor HP dan sapaan/nama kontak tertentu secara otomatis (*best-effort* berbasis pola teks, sehingga tidak menjamin 100% semua variasi nama atau nomor tertangkap).
+- Tetap hapus atau hindari menuliskan nomor telepon maupun nama lengkap pribadi pelanggan di teks chat sebelum ditempel, serta di kolom **Label acara** atau catatan jika tidak diperlukan.

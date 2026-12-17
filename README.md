@@ -141,7 +141,7 @@ Penjelasan teknik test (EP, BVA, decision table) ada di [`express/postman/README
 
 ## Deployment
 
-- **Frontend (`vite/`)**: di-deploy ke GitHub Pages lewat GitHub Actions, dengan base path `/kartika-order-notes/`. URL backend produksi dibaca dari `VITE_API_BASE_URL` saat build.
+- **Frontend (`vite/`)**: di-deploy ke GitHub Pages lewat GitHub Actions pada `https://ghifariezra.github.io/kartika-order-notes/` (base path `/kartika-order-notes/`). URL backend produksi dibaca dari `VITE_API_BASE_URL` saat build.
 - **Backend (`express/`)**: build dengan `pnpm build`, jalankan dengan `pnpm start` (CI di `main` otomatis menjalankan test, `pnpm db:migrate`, dan deploy ke Render). Pastikan `NODE_ENV=production`, kredensial Neon (`USER_NEON`, `PASS_NEON`, `POLLER_NEON`, `DB_NEON`), `AUTH_JWT_SECRET`, `COOKIE_SESSION_KEYS`, `AI_SERVICE_URL`, `AI_INTERNAL_KEY`, dan `CORS_ORIGINS` (termasuk origin GitHub Pages tanpa path seperti `https://<username>.github.io`) sudah diset.
 - **Layanan AI (`fastapi/`)**: di-deploy ke Railway (`uvicorn app.main:app --host 0.0.0.0 --port $PORT`). Pastikan `OPENROUTER_API_KEY`, `INTERNAL_KEY` (sama dengan `AI_INTERNAL_KEY` di Express), dan `ALLOW_RULE_FALLBACK=false` terpasang di environment Railway.
 - **Database**: PostgreSQL di Neon.
