@@ -25,12 +25,13 @@ Aplikasi web pencatatan pesanan catering terpusat untuk Masakan Kartika (Asah 20
 |---|---|---|---|
 | [`vite/`](vite/README.md) | Frontend (tempel chat, formulir koreksi, daftar, rekap) | React, TypeScript, Vite | pnpm |
 | [`express/`](express/README.md) | Backend API (validasi, autentikasi, database, rekap) | Node.js, TypeScript, Express, PostgreSQL | pnpm |
-| `fastapi/` | Layanan AI pembaca chat (REST API) | Python, FastAPI | pip + venv |
+| `fastapi/` | [`fastapi/README.md`](fastapi/README.md) — Layanan AI pembaca chat & normalisasi PII | Python, FastAPI, TensorFlow, OpenRouter | pip + venv |
 | `data-science/` | Dataset & pekerjaan data science tim | - | - |
 | [`express/postman/`](express/postman/README-POSTMAN-EXPRESS.md) | Postman collection `Asah Capstone` (folder `Express` dan `FastAPI`) | Postman | - |
 | `.github/` | Konfigurasi GitHub (workflow CI/CD) | GitHub Actions | - |
 | [`express/docs/api-contract.md`](express/docs/api-contract.md) | Skema data & kontrak API bersama | Markdown | - |
-| [`PANDUAN_PENGGUNAAN.md`](PANDUAN_PENGGUNAAN.md) | Panduan penggunaan lengkap | - | - |
+| [`PANDUAN_PAK_GERRY.md`](PANDUAN_PAK_GERRY.md) | Panduan penggunaan singkat untuk pemilik (Pak Gerry) | Markdown | - |
+| [`PANDUAN_PENGGUNAAN.md`](PANDUAN_PENGGUNAAN.md) | Panduan penggunaan teknis lengkap | Markdown | - |
 
 Setiap folder layanan punya README sendiri yang menjelaskan setup, environment variable, dan referensi API secara rinci.
 
@@ -73,16 +74,18 @@ cd vite
 pnpm install --frozen-lockfile
 pnpm dev
 
-# Terminal 3: FastAPI
+# Terminal 3: FastAPI (http://localhost:8000)
 cd fastapi
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 Catatan penting sebelum menjalankan:
 
 - Isi kredensial Neon (`USER_NEON`, `PASS_NEON`, `POLLER_NEON` yang mengandung `-pooler`, dan `DB_NEON`) di `express/.env` sebelum `pnpm db:migrate` — `DATABASE_URL` dan `DIRECT_URL` diturunkan otomatis oleh `env.config.ts`.
+- Untuk menguji fitur baca chat AI secara lokal, isi `AI_SERVICE_URL` (`http://localhost:8000`) dan `AI_INTERNAL_KEY` di `express/.env`, samakan dengan `INTERNAL_KEY` di environment `fastapi/`, serta isi `OPENROUTER_API_KEY` di `fastapi/`.
 - Isi `VITE_API_BASE_URL` di `vite/.env.development.local` (wajib berakhiran `/api/v1`, misalnya `http://localhost:4000/api/v1`). Frontend tidak akan jalan jika variable ini kosong.
 - Tambahkan `http://localhost:5173` ke `CORS_ORIGINS` di `express/.env` agar frontend boleh memanggil backend.
 - Jika `pnpm install` menampilkan `ERR_PNPM_IGNORED_BUILDS`, jalankan `pnpm approve-builds` di folder tersebut.
@@ -93,6 +96,7 @@ Catatan penting sebelum menjalankan:
 |---|---|
 | Express | http://localhost:4000 |
 | Vite (dev) | http://localhost:5173 |
+| FastAPI | http://localhost:8000 (`/docs` untuk Swagger UI) |
 
 ## Perintah Penting
 
@@ -116,6 +120,8 @@ Catatan penting sebelum menjalankan:
 | `pnpm dev` | Server development |
 | `pnpm build` | Type-check lalu build produksi ke `dist/` |
 | `pnpm preview` | Pratinjau hasil build |
+| `pnpm test` | Jalankan unit & component test (Vitest) |
+| `pnpm test:e2e` | Jalankan E2E test browser (Playwright) |
 | `pnpm check` | Biome check (lint, format, urutan import) |
 | `pnpm check:write` | Terapkan perbaikan otomatis Biome |
 
@@ -136,12 +142,15 @@ Penjelasan teknik test (EP, BVA, decision table) ada di [`express/postman/README
 ## Deployment
 
 - **Frontend (`vite/`)**: di-deploy ke GitHub Pages lewat GitHub Actions, dengan base path `/kartika-order-notes/`. URL backend produksi dibaca dari `VITE_API_BASE_URL` saat build.
-- **Backend (`express/`)**: build dengan `pnpm build`, jalankan dengan `pnpm start` (CI di `main` otomatis menjalankan test, `pnpm db:migrate`, dan deploy ke Render). Pastikan `NODE_ENV=production`, kredensial Neon (`USER_NEON`, `PASS_NEON`, `POLLER_NEON`, `DB_NEON`), `AUTH_JWT_SECRET`, `COOKIE_SESSION_KEYS`, dan `CORS_ORIGINS` (termasuk origin GitHub Pages tanpa path seperti `https://<username>.github.io`) sudah diset.
+- **Backend (`express/`)**: build dengan `pnpm build`, jalankan dengan `pnpm start` (CI di `main` otomatis menjalankan test, `pnpm db:migrate`, dan deploy ke Render). Pastikan `NODE_ENV=production`, kredensial Neon (`USER_NEON`, `PASS_NEON`, `POLLER_NEON`, `DB_NEON`), `AUTH_JWT_SECRET`, `COOKIE_SESSION_KEYS`, `AI_SERVICE_URL`, `AI_INTERNAL_KEY`, dan `CORS_ORIGINS` (termasuk origin GitHub Pages tanpa path seperti `https://<username>.github.io`) sudah diset.
+- **Layanan AI (`fastapi/`)**: di-deploy ke Railway (`uvicorn app.main:app --host 0.0.0.0 --port $PORT`). Pastikan `OPENROUTER_API_KEY`, `INTERNAL_KEY` (sama dengan `AI_INTERNAL_KEY` di Express), dan `ALLOW_RULE_FALLBACK=false` terpasang di environment Railway.
 - **Database**: PostgreSQL di Neon.
 
 ## Dokumentasi Lengkap
 
+- [`PANDUAN_PAK_GERRY.md`](PANDUAN_PAK_GERRY.md): panduan penggunaan aplikasi non-teknis untuk pemilik Masakan Kartika (HP & laptop).
 - [`express/README.md`](express/README.md): setup backend, environment variable, referensi endpoint, format response, dan testing.
+- [`fastapi/README.md`](fastapi/README.md): arsitektur AI parser, preprocessing PII, perbandingan model, dan deploy Railway.
 - [`express/docs/api-contract.md`](express/docs/api-contract.md): skema database & kontrak API bersama (Express, Vite, FastAPI).
 - [`vite/README.md`](vite/README.md): setup frontend, environment variable, koneksi ke backend, shadcn/ui, dan deployment.
 - [`PANDUAN_PENGGUNAAN.md`](PANDUAN_PENGGUNAAN.md): panduan penggunaan per layanan, alur migrasi database, testing, alur Git, dan troubleshooting.

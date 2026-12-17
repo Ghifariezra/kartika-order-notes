@@ -1,5 +1,7 @@
 # Panduan Penggunaan Asah-Capstone
 
+> **Untuk pengguna akhir (Pak Gerry / Masakan Kartika):** Lihat panduan langkah demi langkah berbahasa non-teknis di [`PANDUAN_PAK_GERRY.md`](PANDUAN_PAK_GERRY.md).
+
 Monorepo berisi tiga layanan terpisah:
 
 | Folder | Fungsi | Teknologi | Package manager |
@@ -206,6 +208,8 @@ Dev server berjalan di **http://localhost:5173** (default Vite).
 | `pnpm dev` | Dev server dengan hot reload |
 | `pnpm build` | Cek tipe (`tsc -b`) lalu build produksi ke `dist/` |
 | `pnpm preview` | Pratinjau hasil build |
+| `pnpm test` | Jalankan unit & component test (Vitest) |
+| `pnpm test:e2e` | Jalankan E2E test browser (Playwright) |
 | `pnpm check` | Cek lint, format, dan urutan import (Biome) |
 | `pnpm check:write` | Cek dan perbaiki otomatis (Biome) |
 | `pnpm lint` | Jalankan Biome lint |
@@ -229,11 +233,11 @@ python -m venv .venv
 # Install dependensi
 pip install -r requirements.txt
 
-# Jalankan server (sesuaikan modul jika entrypoint berbeda)
-uvicorn app.main:app --reload
+# Jalankan server
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Dokumentasi API interaktif biasanya tersedia di `http://127.0.0.1:8000/docs`.
+Dokumentasi API interaktif (Swagger UI) tersedia di `http://127.0.0.1:8000/docs` dan endpoint kesehatan di `http://127.0.0.1:8000/health`.
 
 Jika PowerShell menolak mengaktifkan venv:
 
@@ -243,7 +247,7 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 
 Keluar dari venv dengan `deactivate`.
 
-> Entrypoint `app.main:app` dan port 8000 adalah asumsi default. Sesuaikan dengan isi folder `fastapi/app`.
+> Detail environment variable (`OPENROUTER_API_KEY`, `INTERNAL_KEY`, `ALLOW_RULE_FALLBACK`), arsitektur preprocessing PII, dan deploy Railway ada di [`fastapi/README.md`](fastapi/README.md).
 
 ---
 
