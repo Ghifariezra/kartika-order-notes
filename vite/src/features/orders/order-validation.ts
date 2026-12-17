@@ -6,7 +6,6 @@ export const MAX_PACKAGE_NAME_LENGTH = 120
 export const MAX_NOTES_LENGTH = 2000
 export const MAX_EVENT_LABEL_LENGTH = 160
 export const MAX_DELIVERY_ADDRESS_LENGTH = 500
-export const MAX_RAW_CHAT_LENGTH = 8000
 
 export function isValidCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {

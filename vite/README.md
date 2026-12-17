@@ -128,7 +128,7 @@ vite/
 ├── public/                  # Static assets
 ├── scripts/                 # Utility scripts (e.g. read-files.js)
 ├── src/
-│   ├── api/                 # Typed fetch client & endpoint wrappers (client, auth, orders, order-services, users)
+│   ├── api/                 # Typed fetch client & endpoint wrappers (client, auth, orders, order-services, parse-chat, users)
 │   ├── components/
 │   │   ├── auth/            # Auth guards & providers
 │   │   ├── layouts/         # App shell (desktop sidebar, mobile bottom nav)
@@ -161,8 +161,9 @@ The `@` alias points to `src/`, so imports look like `@/components/ui/button` or
 ### Routing & API Integration Status
 
 - Uses `createHashRouter` (`react-router-dom`) for static GitHub Pages compatibility; raw `<a href>` links should use `#/...`.
-- **Live & wired**: Auth (`/auth/*`), Orders list (`GET /orders`), Order Services CRUD (`/orders/:orderId/services/*`), and Users (`/users/*`, subject to backend `ENABLE_OPEN_API=true`).
-- **Pending wiring / backend**: `/orders/new` currently uses UI mockups (`POST /orders` is now live on Express and ready to wire; `POST /orders/parse-chat` + FastAPI are still pending), and `/recap` uses mock data awaiting `GET /orders/recap`.
+- **Live & wired**: Auth (`/auth/*`), Orders list (`GET /orders`), Create order (`POST /orders` in `/orders/new`), Order Services CRUD (`/orders/:orderId/services/*`), and Users (`/users/*`, subject to backend `ENABLE_OPEN_API=true`).
+- **Live on backend (`main`), helper ready**: `GET /orders/:orderId` (`getCateringOrder()` in `src/api/orders.ts` is ready to wire into the `/orders/:orderId/services` header).
+- **Pending backend / mockup**: `/orders/new` AI chat parsing currently runs via the dummy simulator in `src/api/parse-chat.ts` awaiting `POST /orders/parse-chat` + FastAPI, and `/recap` uses mock data awaiting `GET /orders/recap`.
 
 ## UI Components (shadcn/ui)
 
