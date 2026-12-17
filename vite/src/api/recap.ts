@@ -1,3 +1,4 @@
+import { apiRequest, withQuery } from '@/api/client'
 import { type CateringOrder, listCateringOrders } from '@/api/orders'
 import {
   buildMonthlyRecapFromOrders,
@@ -17,12 +18,7 @@ export type {
   RecapOrderSummary,
 } from '@/lib/recap-calculator'
 
-/**
- * Sumber data rekap saat ini.
- * Saat endpoint GET /api/v1/orders/recap (Issue #14) sudah aktif di Express,
- * ubah adapter getMonthlyRecap() di bawah untuk memanggil endpoint backend tersebut.
- */
-export const RECAP_DATA_SOURCE = 'orders_client_aggregation' as const
+export const RECAP_DATA_SOURCE = 'backend_recap_api' as const
 export const RECAP_PAGE_LIMIT = 100
 export const RECAP_MAX_PAGES = 50
 export const RECAP_MAX_AGGREGATED_ORDERS = RECAP_PAGE_LIMIT * RECAP_MAX_PAGES
@@ -38,6 +34,13 @@ export interface MonthlyRecapResult {
   availableMonths: string[]
   truncated: boolean
   maxAggregatedOrders: number
+}
+
+export function fetchBackendMonthlyRecap(query: MonthlyRecapQuery): Promise<MonthlyRecapResponse> {
+  return apiRequest<MonthlyRecapResponse>(
+    withQuery('/orders/recap', { from: query.from, to: query.to }),
+    { requiresAuth: true },
+  )
 }
 
 export async function fetchAllUserOrders(
@@ -62,8 +65,11 @@ export async function fetchAllUserOrders(
 }
 
 export async function getMonthlyRecap(query: MonthlyRecapQuery): Promise<MonthlyRecapResult> {
-  const { orders, truncated } = await fetchAllUserOrders(RECAP_MAX_PAGES)
-  const { recap, breakdownByMonth } = buildMonthlyRecapFromOrders(orders, query.from, query.to)
+  const [recap, { orders, truncated }] = await Promise.all([
+    fetchBackendMonthlyRecap(query),
+    fetchAllUserOrders(RECAP_MAX_PAGES),
+  ])
+  const { breakdownByMonth } = buildMonthlyRecapFromOrders(orders, query.from, query.to)
   return {
     recap,
     breakdownByMonth,
