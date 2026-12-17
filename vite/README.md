@@ -128,7 +128,7 @@ vite/
 ├── public/                  # Static assets
 ├── scripts/                 # Utility scripts (e.g. read-files.js)
 ├── src/
-│   ├── api/                 # Typed fetch client & endpoint wrappers (client, auth, orders, order-services, parse-chat, users)
+│   ├── api/                 # Typed fetch client & endpoint wrappers (client, auth, orders, order-services, parse-chat, recap, users)
 │   ├── components/
 │   │   ├── auth/            # Auth guards & providers
 │   │   ├── layouts/         # App shell (desktop sidebar, mobile bottom nav)
@@ -137,10 +137,10 @@ vite/
 │   ├── features/
 │   │   ├── auth/            # Sign-in, sign-up pages & Zustand auth store
 │   │   ├── orders/          # Orders list, new order (chat/manual), service detail CRUD, validation
-│   │   ├── recap/           # Monthly recap view (mock data until GET /orders/recap is ready)
+│   │   ├── recap/           # Monthly recap view (live aggregation from GET /orders until GET /orders/recap is ready)
 │   │   └── users/           # Users management pages (gated by backend ENABLE_OPEN_API)
 │   ├── hooks/               # Custom React hooks
-│   ├── lib/                 # Utilities (api-error, utils)
+│   ├── lib/                 # Utilities (api-error, formatters, recap-calculator, utils)
 │   ├── index.css            # Tailwind entry and theme CSS variables
 │   └── router.tsx           # Hash router definitions (createHashRouter for GitHub Pages)
 ├── .env.example             # Env variable template
@@ -161,9 +161,9 @@ The `@` alias points to `src/`, so imports look like `@/components/ui/button` or
 ### Routing & API Integration Status
 
 - Uses `createHashRouter` (`react-router-dom`) for static GitHub Pages compatibility; raw `<a href>` links should use `#/...`.
-- **Live & wired**: Auth (`/auth/*`), Orders list (`GET /orders`), Create order (`POST /orders` in `/orders/new`), Order Services CRUD (`/orders/:orderId/services/*`), and Users (`/users/*`, subject to backend `ENABLE_OPEN_API=true`).
+- **Live & wired**: Auth (`/auth/*`), Orders list (`GET /orders`), Create order (`POST /orders` in `/orders/new`), Order Services CRUD (`/orders/:orderId/services/*`), Monthly recap (`/recap`, aggregated in the client from `GET /orders`), and Users (`/users/*`, subject to backend `ENABLE_OPEN_API=true`).
 - **Live on backend (`main`), helper ready**: `GET /orders/:orderId` (`getCateringOrder()` in `src/api/orders.ts` is ready to wire into the `/orders/:orderId/services` header).
-- **Pending backend / mockup**: `/orders/new` AI chat parsing currently runs via the dummy simulator in `src/api/parse-chat.ts` awaiting `POST /orders/parse-chat` + FastAPI, and `/recap` uses mock data awaiting `GET /orders/recap`.
+- **Pending backend / mockup**: `/orders/new` AI chat parsing currently runs via the dummy simulator in `src/api/parse-chat.ts` awaiting `POST /orders/parse-chat` + FastAPI. `/recap` still awaits `GET /orders/recap` to replace the client-side aggregation.
 
 ## UI Components (shadcn/ui)
 
