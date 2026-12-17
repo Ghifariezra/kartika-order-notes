@@ -321,6 +321,24 @@ describe("GET /api/v1/orders/recap (HTTP)", () => {
         }
     });
 
+    it("menolak rentang bulan melebihi 60 bulan dengan 400 dan mengizinkan batas tepat 60 bulan", async () => {
+        const { app: overApp, repoCalls: overCalls } = makeRecapHttpApp();
+        const overRes = await request(overApp).get("/api/v1/orders/recap?from=2020-01&to=2026-12");
+
+        expect(overRes.status).to.equal(400);
+        expect(overRes.body.error.code).to.equal("VALIDATION_ERROR");
+        expect(overCalls).to.have.length(0);
+
+        const { app: exactApp, repoCalls: exactCalls } = makeRecapHttpApp();
+        const exactRes = await request(exactApp).get(
+            "/api/v1/orders/recap?from=2022-01&to=2026-12",
+        );
+
+        expect(exactRes.status).to.equal(200);
+        expect(exactRes.body.data.items).to.have.length(60);
+        expect(exactCalls).to.have.length(1);
+    });
+
     it("tanpa sesi mengembalikan 401 dan tidak memanggil repository", async () => {
         const { app, repoCalls } = makeRecapHttpApp({ authenticated: false });
 

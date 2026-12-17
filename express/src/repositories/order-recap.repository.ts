@@ -56,7 +56,7 @@ export class PgOrderRecapRepository implements OrderRecapRepository {
             order_totals AS (
                 SELECT
                     month,
-                    COUNT(*)::int AS orders,
+                    COUNT(*)::bigint AS orders,
                     COALESCE(SUM(COALESCE(total_amount, 0)), 0)::text AS nominal
                 FROM order_months
                 GROUP BY month
@@ -64,14 +64,14 @@ export class PgOrderRecapRepository implements OrderRecapRepository {
             service_totals AS (
                 SELECT
                     om.month,
-                    COALESCE(SUM(s.portion_count), 0)::int AS portions,
-                    COALESCE(SUM(CASE WHEN s.meal_period = 'pagi' THEN s.portion_count ELSE 0 END), 0)::int AS pagi,
-                    COALESCE(SUM(CASE WHEN s.meal_period = 'siang' THEN s.portion_count ELSE 0 END), 0)::int AS siang,
-                    COALESCE(SUM(CASE WHEN s.meal_period = 'malam' THEN s.portion_count ELSE 0 END), 0)::int AS malam,
-                    COALESCE(SUM(CASE WHEN s.serving_style = 'prasmanan' THEN s.portion_count ELSE 0 END), 0)::int AS prasmanan,
-                    COALESCE(SUM(CASE WHEN s.serving_style = 'nasi_kotak' THEN s.portion_count ELSE 0 END), 0)::int AS nasi_kotak,
-                    COALESCE(SUM(CASE WHEN s.serving_style = 'lainnya' THEN s.portion_count ELSE 0 END), 0)::int AS lainnya,
-                    COALESCE(SUM(CASE WHEN s.serving_style IS NULL THEN s.portion_count ELSE 0 END), 0)::int AS tidak_disebutkan
+                    COALESCE(SUM(s.portion_count), 0)::bigint AS portions,
+                    COALESCE(SUM(CASE WHEN s.meal_period = 'pagi' THEN s.portion_count ELSE 0 END), 0)::bigint AS pagi,
+                    COALESCE(SUM(CASE WHEN s.meal_period = 'siang' THEN s.portion_count ELSE 0 END), 0)::bigint AS siang,
+                    COALESCE(SUM(CASE WHEN s.meal_period = 'malam' THEN s.portion_count ELSE 0 END), 0)::bigint AS malam,
+                    COALESCE(SUM(CASE WHEN s.serving_style = 'prasmanan' THEN s.portion_count ELSE 0 END), 0)::bigint AS prasmanan,
+                    COALESCE(SUM(CASE WHEN s.serving_style = 'nasi_kotak' THEN s.portion_count ELSE 0 END), 0)::bigint AS nasi_kotak,
+                    COALESCE(SUM(CASE WHEN s.serving_style = 'lainnya' THEN s.portion_count ELSE 0 END), 0)::bigint AS lainnya,
+                    COALESCE(SUM(CASE WHEN s.serving_style IS NULL THEN s.portion_count ELSE 0 END), 0)::bigint AS tidak_disebutkan
                 FROM order_months om
                 INNER JOIN order_services s ON s.order_id = om.id
                 GROUP BY om.month

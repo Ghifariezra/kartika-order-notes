@@ -1,8 +1,11 @@
+import { ValidationError } from "@/errors/http-error.js";
 import type {
     MonthlyRecapAggregateRow,
     OrderRecapRepository,
 } from "@/repositories/order-recap.repository.js";
 import type { RecapQuery } from "@/schemas/services/orders/catering-orders.schema.js";
+
+export const MAX_RECAP_MONTHS = 60;
 
 export interface MonthlyRecapItem {
     month: string;
@@ -37,6 +40,13 @@ export interface MonthlyRecapResponse {
 
 export interface OrderRecapUseCase {
     getRecap(query: RecapQuery, ownerId: string): Promise<MonthlyRecapResponse>;
+}
+
+/** Menghitung jumlah bulan inklusif pada rentang YYYY-MM. */
+export function countRecapMonths(from: string, to: string): number {
+    const [fromYear, fromMonth] = from.split("-").map(Number);
+    const [toYear, toMonth] = to.split("-").map(Number);
+    return (toYear - fromYear) * 12 + (toMonth - fromMonth) + 1;
 }
 
 /** Menghasilkan daftar seluruh bulan YYYY-MM inklusif dari `from` sampai `to`. */
@@ -135,6 +145,14 @@ export class OrderRecapService implements OrderRecapUseCase {
     constructor(private readonly repository: OrderRecapRepository) {}
 
     async getRecap(query: RecapQuery, ownerId: string): Promise<MonthlyRecapResponse> {
+        if (countRecapMonths(query.from, query.to) > MAX_RECAP_MONTHS) {
+            throw new ValidationError([
+                {
+                    field: "to",
+                    message: `Rentang bulan rekap maksimal ${MAX_RECAP_MONTHS} bulan`,
+                },
+            ]);
+        }
         const rows = await this.repository.getMonthlyAggregates(query, ownerId);
         return buildMonthlyRecapResponse(query.from, query.to, rows);
     }
