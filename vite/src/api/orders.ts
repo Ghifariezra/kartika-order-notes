@@ -1,5 +1,5 @@
 import { apiRequest, type QueryParams, withQuery } from './client'
-import type { OrderService } from './order-services'
+import type { CreateOrderServiceInput, OrderService } from './order-services'
 
 export type SourceChannel = 'whatsapp' | 'tiktok' | 'langsung' | 'lainnya'
 
@@ -14,6 +14,15 @@ export interface CateringOrder {
   created_at: string
   updated_at: string
   services: OrderService[]
+}
+
+export interface CreateCateringOrderInput {
+  event_label?: string | null
+  source_channel?: SourceChannel | null
+  delivery_address: string
+  total_amount?: number | null
+  notes?: string | null
+  services: CreateOrderServiceInput[]
 }
 
 export interface PaginationMeta {
@@ -49,6 +58,20 @@ export function listCateringOrders(
     limit: query.limit,
   }
   return apiRequest<PaginatedResult<CateringOrder>>(withQuery('/orders', params), {
+    requiresAuth: true,
+  })
+}
+
+export function getCateringOrder(orderId: string): Promise<CateringOrder> {
+  return apiRequest<CateringOrder>(`/orders/${encodeURIComponent(orderId)}`, {
+    requiresAuth: true,
+  })
+}
+
+export function createCateringOrder(input: CreateCateringOrderInput): Promise<CateringOrder> {
+  return apiRequest<CateringOrder>('/orders', {
+    method: 'POST',
+    body: JSON.stringify(input),
     requiresAuth: true,
   })
 }

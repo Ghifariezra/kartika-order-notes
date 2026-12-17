@@ -57,14 +57,14 @@ Express
     └── Service List - Unauthenticated
 ```
 
-Request order service diganti namanya dari `Order Get By ID / Add Order / Update Order / Delete Order` menjadi `Service List / Create / Get By ID / Update / Delete` karena endpoint-nya memang CRUD `order_services` (jadwal makan), bukan CRUD order. Belum ada endpoint untuk membuat atau mengubah `catering_orders` itu sendiri.
+Request order service diganti namanya dari `Order Get By ID / Add Order / Update Order / Delete Order` menjadi `Service List / Create / Get By ID / Update / Delete` karena endpoint-nya memang CRUD `order_services` (jadwal makan), bukan CRUD order. Collection ini saat ini hanya mencakup `GET /orders` dan CRUD `order_services` (endpoint `POST /orders` dan `GET /orders/:orderId` sudah tersedia di backend, namun belum ditambahkan ke collection).
 
 ## 2. Prasyarat
 
 1. **Postman 11 atau lebih baru.** Collection memakai `pm.execution.skipRequest()` untuk melewati request yang prasyaratnya belum terpenuhi.
 2. Server Express aktif (`pnpm dev`) dengan database **development/testing**, bukan production. Request POST/PATCH/DELETE benar-benar mengubah data.
 3. `CORS_ORIGINS` di `.env` server harus memuat nilai variable `ExpressOrigin` (default `http://localhost:5173`). Request ber-cookie yang bukan GET ditolak `403 UNTRUSTED_ORIGIN` tanpa header `Origin` yang terdaftar. Pre-request level collection menambahkan header itu otomatis.
-4. **User pemilik order harus punya minimal satu order.** Karena belum ada `POST /orders`, order dibuat lewat seed script dengan `--owner` (satu kali).
+4. **User pemilik order harus punya minimal satu order.** Karena collection ini belum menyertakan request `POST /orders`, order parent disiapkan lewat seed script dengan `--owner` (satu kali).
 
 ### Menyiapkan order untuk akun Postman
 
@@ -275,7 +275,7 @@ Session Teardown
 
 - Hanya folder `Express`. `FastAPI` kosong.
 - Hanya satu akun yang punya order, jadi skenario "order milik user lain" dibuktikan lewat ID yang tidak ada (respons identik `404 ORDER_NOT_FOUND`). Test dua-akun menunggu endpoint pembuatan order.
-- Belum ada request untuk `POST /orders`, `PATCH /orders/:orderId`, atau rekap bulanan; schema-nya sudah ada di kode, tetapi route-nya belum dipasang.
+- Belum ada request di collection untuk `POST /orders` dan `GET /orders/:orderId` (sudah terpasang di backend), maupun untuk `PATCH /orders/:orderId`, `DELETE /orders/:orderId`, `GET /orders/recap`, dan `POST /orders/parse-chat` (route belum dipasang di backend).
 - Bearer token tidak diuji karena JWT tidak pernah dikembalikan di body; sesi hanya didapat lewat cookie.
 - Ambang response time adalah batas assertion collection, bukan SLA.
 - Hasil test hanya membuktikan perilaku pada environment dan data saat Runner dijalankan.

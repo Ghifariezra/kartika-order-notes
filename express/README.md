@@ -2,7 +2,7 @@
 
 Backend REST API untuk aplikasi pencatatan pesanan catering **Masakan Kartika**, bagian dari proyek Asah Capstone (tim Polaris, A26-CS163). Dibangun dengan Express 5, TypeScript, dan PostgreSQL (Neon).
 
-Bagian dari monorepo Kartika Order Notes (lihat [README root](../README.md)). Frontend-nya ada di [`vite/`](../vite/README.md).
+Bagian dari monorepo Kartika Order Notes (lihat [README root](../README.md)). Frontend-nya ada di [`vite/`](../vite/README.md). Kontrak API dan skema data bersama terdokumentasi di [`docs/api-contract.md`](./docs/api-contract.md).
 
 ## Daftar Isi
 
@@ -154,6 +154,7 @@ express/
 │       ├── create/     # 004 catering, 005 users, 006 auth_sessions
 │       └── cleanup/    # 003_cleanup_test_tables
 ├── dist/               # Output build (generated)
+├── docs/               # Kontrak API & skema data (api-contract.md)
 ├── postman/            # Postman collection + dokumentasi test
 ├── reports/            # Laporan test/coverage (generated)
 ├── scripts/            # Script utilitas (migrate, seed Postman)
@@ -165,7 +166,7 @@ express/
 │   ├── middlewares/    # error-handler, rate-limit, require-auth, require-order-owner, require-trusted-origin
 │   ├── repositories/   # Akses data PostgreSQL
 │   ├── routes/         # Router factory
-│   ├── schemas/        # Skema Zod (env, auth, orders, users)
+│   ├── schemas/        # Skema Zod (env, auth, chat, orders, users)
 │   ├── services/       # Use case / aturan bisnis
 │   ├── utils/          # pagination, password, email-domain, allowed-origins, dll.
 │   ├── app.factory.ts  # createApp(): merakit middleware dan route
@@ -194,7 +195,7 @@ Lapisan: **route → controller → service → repository → database**.
 
 - `container.ts` adalah satu-satunya tempat instance konkret dibuat dan disuntikkan; `createApp()` di `app.factory.ts` menerima dependency lewat parameter sehingga mudah dites secara terisolasi.
 - Controller hanya memvalidasi input (`parseRequest` + Zod) dan menyerialisasi response. Aturan bisnis ada di service; SQL ada di repository.
-- Guard order (`requireAuth` dan `requireOrderOwner`) dipasang di level app untuk path `/api/v1/orders`.
+- Guard order: `requireAuth` dipasang di level app untuk path `/api/v1/orders`, sedangkan `requireOrderOwner` dipasang di level app untuk `/api/v1/orders/:orderId/services` dan langsung di `catering-orders.route.ts` untuk `GET /api/v1/orders/:orderId`.
 - Semua error dilempar sebagai `HttpError` (atau turunannya) dan diubah menjadi envelope error oleh `errorHandler`.
 
 ## Database
@@ -266,7 +267,7 @@ SET user_id = (SELECT id FROM users WHERE email = 'postman.owner@example.com')
 WHERE event_label = 'Postman seed' AND user_id IS NULL;
 ```
 
-Belum ada endpoint untuk membuat order. Saat `POST /orders` ditambahkan, `user_id` harus diisi dari principal yang login.
+Endpoint `POST /orders` otomatis mengisi `user_id` dari principal yang login (tidak dikirim dari client).
 
 ## Autentikasi dan Hak Akses
 
@@ -294,11 +295,11 @@ Belum ada endpoint untuk membuat order. Saat `POST /orders` ditambahkan, `user_i
 | `GET /health`, `GET /health/db` | Publik. |
 | `POST /auth/signup`, `/auth/signin`, `/auth/login` | Publik (kena rate limit). |
 | `GET /auth/me`, `POST /auth/logout` | Sesi valid. |
-| `GET /orders` | Sesi valid. Hanya order milik user (`user_id`). |
-| `/orders/:orderId/services/*` | Sesi valid **dan** order milik user. Order milik user lain atau yang tidak ada → `404 ORDER_NOT_FOUND` (sama, supaya ID tidak bisa ditebak). |
+| `GET /orders`, `POST /orders` | Sesi valid. Hanya order milik user (`user_id`); `POST` mengisi `user_id` dari sesi. |
+| `GET /orders/:orderId`, `/orders/:orderId/services/*` | Sesi valid **dan** order milik user. Order milik user lain atau yang tidak ada → `404 ORDER_NOT_FOUND` (sama, supaya ID tidak bisa ditebak). |
 | `/users/*` | Tertutup: `403 USERS_API_DISABLED`. Terbuka tanpa autentikasi hanya jika `ENABLE_OPEN_API=true` di luar production (selalu terbuka saat `NODE_ENV=test`). Belum ada role; `GET /auth/me` menggantikan profil sendiri. |
 
-Urutan pengecekan pada `/orders/:orderId/services/*`: sesi → validasi `orderId` (`400`) → kepemilikan (`404`) → validasi body/aturan bisnis.
+Urutan pengecekan pada `GET /orders/:orderId` dan `/orders/:orderId/services/*`: sesi → validasi `orderId` (`400`) → kepemilikan (`404`) → validasi body/aturan bisnis.
 
 ### Rate limit
 
@@ -403,6 +404,11 @@ Response sign up/sign in/me: `{ user: { id, full_name, email }, token_type: "Bea
 | Method | Path | Fungsi | Sukses |
 |---|---|---|---|
 | GET | `/orders` | Daftar order milik user + pencarian | 200 |
+| POST | `/orders` | Buat order lengkap (header + `services[]` + `menu_items[]` dalam 1 transaksi) | 201 |
+| GET | `/orders/:orderId` | Detail satu order lengkap dengan `services[]` & `menu_items[]` (milik user) | 200 |
+
+- `POST /orders`: minimal 1 item di `services[]`, `user_id` otomatis diambil dari sesi user yang login, dan seluruh header + jadwal + menu disimpan dalam satu transaksi atomik (lihat format request/response lengkap di [`docs/api-contract.md`](./docs/api-contract.md#33-post-apiv1orders--simpan-pesanan-lengkap)).
+- `GET /orders/:orderId`: wajib kepemilikan; order yang tidak ada atau milik user lain sama-sama menjawab `404 ORDER_NOT_FOUND`.
 
 Query `GET /orders`:
 
@@ -431,7 +437,7 @@ Urutan: `created_at` menurun, lalu `id` menurun. Setiap item memuat header order
 }
 ```
 
-> Status saat ini: hanya `GET /orders` yang terpasang. Skema Zod untuk membuat/mengubah order dan rekap bulanan sudah ada di kode, tetapi route-nya belum tersedia.
+> Status saat ini: `GET /orders`, `POST /orders`, dan `GET /orders/:orderId` sudah terpasang. Route `PATCH /orders/:orderId`, `DELETE /orders/:orderId`, `GET /orders/recap`, dan `POST /orders/parse-chat` belum dipasang (kontrak dan skema Zod tersedia di [`docs/api-contract.md`](./docs/api-contract.md)).
 
 ### Order Services (jadwal makan)
 
