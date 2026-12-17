@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test'
+import type { CateringOrder } from '../../src/api/orders'
 
 export const API_URL = 'http://127.0.0.1:4010'
 
@@ -11,7 +12,7 @@ export const testSession = {
   expires_at: '2099-01-01T00:00:00.000Z',
 }
 
-const emptyPage = { items: [], pagination: { page: 1, limit: 10, total: 0, total_pages: 0 } }
+const emptyPage = { items: [], pagination: { page: 1, limit: 20, total: 0, total_pages: 0 } }
 
 function ok(data: unknown) {
   return { success: true, data }
@@ -26,6 +27,46 @@ interface MockApiOptions {
   authenticated?: boolean
   /** Kalau diisi, POST /auth/signin ditolak dengan 401 + pesan ini. */
   signInError?: string
+  /** Daftar pesanan dummy untuk mock GET /orders dan GET /orders/:orderId. */
+  orders?: CateringOrder[]
+}
+
+function filterOrders(
+  orders: readonly CateringOrder[],
+  searchParams: URLSearchParams,
+): CateringOrder[] {
+  const q = searchParams.get('q')?.trim().toLowerCase() ?? ''
+  const sourceChannel = searchParams.get('source_channel') ?? ''
+  const dateFrom = searchParams.get('date_from') ?? ''
+  const dateTo = searchParams.get('date_to') ?? ''
+
+  return orders.filter((order) => {
+    if (sourceChannel && order.source_channel !== sourceChannel) {
+      return false
+    }
+    if (q) {
+      const inHeader =
+        (order.event_label ?? '').toLowerCase().includes(q) ||
+        order.delivery_address.toLowerCase().includes(q)
+      const inMenus = order.services.some((service) =>
+        service.menu_items.some((item) => item.item_name.toLowerCase().includes(q)),
+      )
+      if (!inHeader && !inMenus) {
+        return false
+      }
+    }
+    if (dateFrom || dateTo) {
+      const matchesDate = order.services.some((service) => {
+        if (dateFrom && service.service_date < dateFrom) return false
+        if (dateTo && service.service_date > dateTo) return false
+        return true
+      })
+      if (!matchesDate) {
+        return false
+      }
+    }
+    return true
+  })
 }
 
 /**
@@ -34,6 +75,7 @@ interface MockApiOptions {
  */
 export async function mockApi(page: Page, options: MockApiOptions = {}) {
   let authenticated = options.authenticated ?? false
+  const orders = options.orders ?? []
 
   await page.route(`${API_URL}/**`, async (route: Route) => {
     const request = route.request()
@@ -49,7 +91,8 @@ export async function mockApi(page: Page, options: MockApiOptions = {}) {
       return route.fulfill({ status: 204, headers: cors })
     }
 
-    const { pathname } = new URL(request.url())
+    const parsedUrl = new URL(request.url())
+    const { pathname, searchParams } = parsedUrl
     const json = (status: number, body: unknown) =>
       route.fulfill({
         status,
@@ -75,14 +118,33 @@ export async function mockApi(page: Page, options: MockApiOptions = {}) {
         authenticated = false
         return json(200, ok({ logged_out: true }))
 
-      case 'GET /orders':
-        return json(200, ok(emptyPage))
+      case 'GET /orders': {
+        const filtered = filterOrders(orders, searchParams)
+        const pageNum = Math.max(1, Number(searchParams.get('page') ?? '1') || 1)
+        const limit = Math.max(1, Number(searchParams.get('limit') ?? '20') || 20)
+        const total = filtered.length
+        const totalPages = total > 0 ? Math.ceil(total / limit) : 0
+        const items = filtered.slice((pageNum - 1) * limit, pageNum * limit)
+        return json(
+          200,
+          ok({ items, pagination: { page: pageNum, limit, total, total_pages: totalPages } }),
+        )
+      }
 
       case 'GET /users':
         return json(200, ok(emptyPage))
 
-      default:
+      default: {
+        const orderMatch = /^\/orders\/([^/]+)$/.exec(pathname)
+        if (request.method() === 'GET' && orderMatch) {
+          const orderId = decodeURIComponent(orderMatch[1])
+          const found = orders.find((item) => item.id === orderId)
+          return found
+            ? json(200, ok(found))
+            : json(404, fail('ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.'))
+        }
         return json(404, fail('NOT_FOUND', `Mock belum ada untuk ${request.method()} ${pathname}`))
+      }
     }
   })
 }
