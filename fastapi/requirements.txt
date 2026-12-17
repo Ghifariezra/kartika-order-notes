@@ -1,4 +1,6 @@
-fastapi
-uvicorn[standard]
-pydantic
-python-dotenv
+fastapi>=0.115.0,<1.0.0
+uvicorn[standard]>=0.32.0,<1.0.0
+pydantic>=2.9.0,<3.0.0
+openai>=1.50.0,<2.0.0
+tensorflow-cpu>=2.16.0,<3.0.0
+numpy>=1.26.0,<3.0.0
