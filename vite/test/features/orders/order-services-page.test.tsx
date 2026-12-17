@@ -1,0 +1,173 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as orderServicesApi from '@/api/order-services'
+import type { CateringOrder } from '@/api/orders'
+import * as ordersApi from '@/api/orders'
+import { OrderServicesPage } from '@/features/orders/order-services-page'
+
+vi.mock('@/api/orders', async () => {
+  const actual = await vi.importActual<typeof import('@/api/orders')>('@/api/orders')
+  return {
+    ...actual,
+    getCateringOrder: vi.fn(),
+  }
+})
+
+vi.mock('@/api/order-services', async () => {
+  const actual =
+    await vi.importActual<typeof import('@/api/order-services')>('@/api/order-services')
+  return {
+    ...actual,
+    deleteOrderService: vi.fn(),
+  }
+})
+
+function renderOrderServicesPage(orderId = '101') {
+  return render(
+    <MemoryRouter initialEntries={[`/orders/${orderId}/services`]}>
+      <Routes>
+        <Route element={<OrderServicesPage />} path="/orders/:orderId/services" />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+function makeOrderDetail(overrides: Partial<CateringOrder> = {}): CateringOrder {
+  return {
+    id: '101',
+    user_id: '1',
+    event_label: 'Seminar Pendidikan Nasional',
+    source_channel: 'whatsapp',
+    delivery_address: 'Gedung Serbaguna Contoh, Jl. Seminar No. 3',
+    total_amount: '2400000',
+    notes: 'Minta sambal dipisah untuk kotak.',
+    created_at: '2026-12-10T08:00:00.000Z',
+    updated_at: '2026-12-10T08:00:00.000Z',
+    services: [
+      {
+        id: '202',
+        order_id: '101',
+        service_date: '2026-12-15',
+        meal_period: 'siang',
+        ready_time: '12:00',
+        portion_count: 50,
+        serving_style: 'prasmanan',
+        package_name: 'Paket B',
+        unit_price: '35000',
+        service_amount: '1750000',
+        notes: null,
+        created_at: '2026-12-10T08:00:00.000Z',
+        updated_at: '2026-12-10T08:00:00.000Z',
+        menu_items: [
+          {
+            id: '302',
+            service_id: '202',
+            item_name: 'Empal Daging',
+            quantity: null,
+            quantity_unit: null,
+            sort_order: 1,
+            notes: null,
+            created_at: '2026-12-10T08:00:00.000Z',
+          },
+        ],
+      },
+      {
+        id: '201',
+        order_id: '101',
+        service_date: '2026-12-15',
+        meal_period: 'pagi',
+        ready_time: '07:00',
+        portion_count: 30,
+        serving_style: 'nasi_kotak',
+        package_name: 'Paket Pagi',
+        unit_price: '20000',
+        service_amount: '600000',
+        notes: null,
+        created_at: '2026-12-10T08:00:00.000Z',
+        updated_at: '2026-12-10T08:00:00.000Z',
+        menu_items: [
+          {
+            id: '301',
+            service_id: '201',
+            item_name: 'Nasi Uduk',
+            quantity: null,
+            quantity_unit: null,
+            sort_order: 1,
+            notes: null,
+            created_at: '2026-12-10T08:00:00.000Z',
+          },
+        ],
+      },
+    ],
+    ...overrides,
+  }
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+})
+
+describe('OrderServicesPage', () => {
+  it('memuat getCateringOrder dan menampilkan ringkasan header pesanan serta jadwal terurut', async () => {
+    vi.mocked(ordersApi.getCateringOrder).mockResolvedValue(makeOrderDetail())
+
+    renderOrderServicesPage('101')
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Seminar Pendidikan Nasional' }),
+    ).toBeInTheDocument()
+    expect(ordersApi.getCateringOrder).toHaveBeenCalledWith('101')
+    expect(screen.getByText(/Gedung Serbaguna Contoh/)).toBeInTheDocument()
+    expect(screen.getByText(/2\.400\.000/)).toBeInTheDocument()
+    expect(screen.getByText(/Catatan pesanan: Minta sambal dipisah/)).toBeInTheDocument()
+    expect(screen.getByText('WhatsApp')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tambah jadwal' })).toBeInTheDocument()
+
+    const menus = screen.getAllByText(/Nasi Uduk|Empal Daging/)
+    expect(menus.map((el) => el.textContent)).toEqual(['Nasi Uduk', 'Empal Daging'])
+  })
+
+  it('menolak orderId tidak valid tanpa memanggil getCateringOrder', async () => {
+    renderOrderServicesPage('abc')
+
+    expect(
+      await screen.findByText('Order ID harus berupa BIGINT positif yang valid.'),
+    ).toBeInTheDocument()
+    expect(ordersApi.getCateringOrder).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Tambah jadwal' })).not.toBeInTheDocument()
+  })
+
+  it('menampilkan error dan menyembunyikan tombol Tambah jadwal saat order tidak ditemukan', async () => {
+    vi.mocked(ordersApi.getCateringOrder).mockRejectedValue(new Error('Pesanan tidak ditemukan.'))
+
+    renderOrderServicesPage('999')
+
+    expect(await screen.findByText('Pesanan tidak ditemukan.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tambah jadwal' })).not.toBeInTheDocument()
+  })
+
+  it('menghapus jadwal makan saat dikonfirmasi di dialog', async () => {
+    const user = userEvent.setup()
+    vi.mocked(ordersApi.getCateringOrder).mockResolvedValue(makeOrderDetail())
+    vi.mocked(orderServicesApi.deleteOrderService).mockResolvedValue({
+      id: '201',
+      deleted: true,
+    })
+
+    renderOrderServicesPage('101')
+    await screen.findByText('Nasi Uduk')
+
+    const deleteButtons = screen.getAllByRole('button', { name: 'Hapus' })
+    await user.click(deleteButtons[0])
+    await user.click(await screen.findByRole('button', { name: 'Ya, hapus jadwal' }))
+
+    await waitFor(() => {
+      expect(orderServicesApi.deleteOrderService).toHaveBeenCalledWith('101', '201')
+    })
+    expect(screen.queryByText('Nasi Uduk')).not.toBeInTheDocument()
+    expect(screen.getByText('Empal Daging')).toBeInTheDocument()
+    expect(screen.getByText('Jadwal makan berhasil dihapus.')).toBeInTheDocument()
+  })
+})

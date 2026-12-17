@@ -136,6 +136,8 @@ export function OrdersPage() {
 
     for (const order of items) {
       for (const service of order.services) {
+        if (filters.dateFrom && service.service_date < filters.dateFrom) continue
+        if (filters.dateTo && service.service_date > filters.dateTo) continue
         flattened.push({ order, service })
       }
     }
@@ -158,7 +160,7 @@ export function OrdersPage() {
     }
 
     return Array.from(groups.entries())
-  }, [result])
+  }, [result, filters.dateFrom, filters.dateTo])
 
   return (
     <section className="space-y-5">
@@ -199,6 +201,7 @@ export function OrdersPage() {
                 <Input
                   aria-label="Cari pesanan"
                   className="h-11 bg-background pl-9"
+                  maxLength={100}
                   onChange={(event) => setSearchInput(event.target.value)}
                   placeholder="Cari acara, menu, atau alamat..."
                   value={searchInput}
@@ -332,7 +335,7 @@ export function OrdersPage() {
         </Card>
       ) : null}
 
-      {!isLoading && result && result.items.length > 0 ? (
+      {!isLoading && !error && result && result.items.length > 0 ? (
         <div className="space-y-4">
           <Tabs
             onValueChange={(value) => setViewMode(value as 'schedule' | 'orders')}
