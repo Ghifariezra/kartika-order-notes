@@ -37,6 +37,8 @@ function makeContext(ownedOrderIds: string[]) {
     const serviceCalls: string[] = [];
     const ownershipCalls: string[] = [];
     const detailCalls: Array<{ orderId: string; ownerId: string }> = [];
+    const updateCalls: Array<{ orderId: string; ownerId: string }> = [];
+    const deleteCalls: Array<{ orderId: string; ownerId: string }> = [];
 
     const ordersService: CateringOrdersUseCase = {
         list: async (query, ownerId) => {
@@ -69,6 +71,24 @@ function makeContext(ownedOrderIds: string[]) {
                 updated_at: new Date("2026-12-01T00:00:00.000Z"),
                 services: [],
             };
+        },
+        update: async (orderId, _input, ownerId) => {
+            updateCalls.push({ orderId, ownerId });
+            return {
+                id: orderId,
+                user_id: ownerId,
+                event_label: null,
+                source_channel: null,
+                delivery_address: "Aula Contoh",
+                total_amount: null,
+                notes: null,
+                created_at: new Date("2026-12-01T00:00:00.000Z"),
+                updated_at: new Date("2026-12-01T00:00:00.000Z"),
+                services: [],
+            };
+        },
+        delete: async (orderId, ownerId) => {
+            deleteCalls.push({ orderId, ownerId });
         },
     };
     const servicesUseCase: OrderServicesUseCase = {
@@ -109,7 +129,7 @@ function makeContext(ownedOrderIds: string[]) {
         },
     });
 
-    return { app, listCalls, serviceCalls, ownershipCalls, detailCalls };
+    return { app, listCalls, serviceCalls, ownershipCalls, detailCalls, updateCalls, deleteCalls };
 }
 
 const bearer = `Bearer ${TOKEN}`;
@@ -220,6 +240,35 @@ describe("Orders ownership guards", () => {
         expect(response.status).to.equal(401);
         expect(context.ownershipCalls).to.have.length(0);
         expect(context.detailCalls).to.have.length(0);
+    });
+
+    it("allows PATCH and DELETE on an order owned by the caller and blocks non-owners with 404", async () => {
+        const context = makeContext(["1"]);
+
+        const okPatch = await request(context.app)
+            .patch("/api/v1/orders/1")
+            .set("Authorization", bearer)
+            .send({ event_label: "Rapat Baru" });
+        const forbiddenPatch = await request(context.app)
+            .patch("/api/v1/orders/2")
+            .set("Authorization", bearer)
+            .send({ event_label: "Rapat Baru" });
+
+        const okDelete = await request(context.app)
+            .delete("/api/v1/orders/1")
+            .set("Authorization", bearer);
+        const forbiddenDelete = await request(context.app)
+            .delete("/api/v1/orders/2")
+            .set("Authorization", bearer);
+
+        expect(okPatch.status).to.equal(200);
+        expect(okDelete.status).to.equal(200);
+        expect(forbiddenPatch.status).to.equal(404);
+        expect(forbiddenPatch.body.error.code).to.equal("ORDER_NOT_FOUND");
+        expect(forbiddenDelete.status).to.equal(404);
+        expect(forbiddenDelete.body.error.code).to.equal("ORDER_NOT_FOUND");
+        expect(context.updateCalls).to.deep.equal([{ orderId: "1", ownerId: "7" }]);
+        expect(context.deleteCalls).to.deep.equal([{ orderId: "1", ownerId: "7" }]);
     });
 
     it("rejects a malformed order detail ID before the ownership lookup", async () => {

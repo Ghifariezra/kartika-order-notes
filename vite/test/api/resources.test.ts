@@ -8,7 +8,13 @@ import {
   listOrderServices,
   updateOrderService,
 } from '@/api/order-services'
-import { createCateringOrder, getCateringOrder, listCateringOrders } from '@/api/orders'
+import {
+  createCateringOrder,
+  deleteCateringOrder,
+  getCateringOrder,
+  listCateringOrders,
+  updateCateringOrder,
+} from '@/api/orders'
 import { createUser, deactivateUser, getUser, listUsers, updateUser } from '@/api/users'
 import { callAt, mockFetch, okResponse } from '../helpers/http'
 
@@ -105,6 +111,31 @@ describe('api/orders', () => {
       delivery_address: 'Jl. Melati No. 1',
       services: [{ meal_period: 'siang', portion_count: 50 }],
     })
+  })
+
+  it('updateCateringOrder PATCH /orders/:id dengan body JSON', async () => {
+    await updateCateringOrder('o/1', {
+      event_label: 'Rapat Kerja',
+      delivery_address: 'Jl. Kenanga No. 2',
+      total_amount: null,
+    })
+
+    const { url, init } = callAt(fetchMock)
+    expect(url).toBe(`${API_BASE_URL}/orders/o%2F1`)
+    expect(init.method).toBe('PATCH')
+    expect(JSON.parse(init.body as string)).toEqual({
+      event_label: 'Rapat Kerja',
+      delivery_address: 'Jl. Kenanga No. 2',
+      total_amount: null,
+    })
+  })
+
+  it('deleteCateringOrder DELETE /orders/:id', async () => {
+    await deleteCateringOrder('o/1')
+
+    const { url, init } = callAt(fetchMock)
+    expect(url).toBe(`${API_BASE_URL}/orders/o%2F1`)
+    expect(init.method).toBe('DELETE')
   })
 })
 

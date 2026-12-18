@@ -9,9 +9,9 @@ import {
   Utensils,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { deleteOrderService, type OrderService } from '@/api/order-services'
-import { type CateringOrder, getCateringOrder } from '@/api/orders'
+import { type CateringOrder, deleteCateringOrder, getCateringOrder } from '@/api/orders'
 import { MealPeriodBadge, SourceChannelBadge } from '@/components/orders/order-badges'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
@@ -30,6 +30,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
+import { OrderEditSheet } from '@/features/orders/order-edit-sheet'
 import { OrderServiceFormSheet } from '@/features/orders/order-service-form-sheet'
 import { getApiErrorMessage } from '@/lib/api-error'
 import {
@@ -55,12 +56,15 @@ function isValidOrderId(value: string): boolean {
 
 export function OrderServicesPage() {
   const { orderId = '' } = useParams()
+  const navigate = useNavigate()
   const [order, setOrder] = useState<CateringOrder | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
   const [feedbackMessage, setFeedbackMessage] = useState('')
   const requestIdRef = useRef(0)
 
+  const [orderEditOpen, setOrderEditOpen] = useState(false)
+  const [isDeletingOrder, setIsDeletingOrder] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editingService, setEditingService] = useState<OrderService | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -104,6 +108,27 @@ export function OrderServicesPage() {
     () => services.reduce((sum, item) => sum + item.portion_count, 0),
     [services],
   )
+
+  function handleOrderUpdated(updated: CateringOrder) {
+    setOrder(updated)
+    setErrorMessage('')
+    setFeedbackMessage('Detail pesanan berhasil diperbarui.')
+  }
+
+  async function handleDeleteOrder() {
+    if (!order) return
+    setIsDeletingOrder(true)
+    setErrorMessage('')
+    setFeedbackMessage('')
+    try {
+      await deleteCateringOrder(order.id)
+      navigate('/orders', { replace: true })
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error))
+    } finally {
+      setIsDeletingOrder(false)
+    }
+  }
 
   function openCreateSheet() {
     setEditingService(null)
@@ -227,6 +252,52 @@ export function OrderServicesPage() {
                 </AlertDescription>
               </Alert>
             ) : null}
+
+            <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
+              <Button
+                onClick={() => setOrderEditOpen(true)}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                <Pencil aria-hidden="true" />
+                <span>Edit pesanan</span>
+              </Button>
+
+              <AlertDialog>
+                <AlertDialogTrigger
+                  render={
+                    <Button
+                      disabled={isDeletingOrder}
+                      size="sm"
+                      type="button"
+                      variant="destructive"
+                    >
+                      <Trash2 aria-hidden="true" />
+                      <span>{isDeletingOrder ? 'Menghapus...' : 'Hapus pesanan'}</span>
+                    </Button>
+                  }
+                />
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Hapus seluruh pesanan ini?</AlertDialogTitle>
+                    <AlertDialogDescription className="text-pretty">
+                      Pesanan {order.event_label || `#${order.id}`} beserta seluruh jadwal makan dan
+                      daftar menunya akan dihapus permanen.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Batal</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={() => void handleDeleteOrder()}
+                      variant="destructive"
+                    >
+                      Ya, hapus pesanan
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
           </CardContent>
         </Card>
       ) : null}
@@ -442,6 +513,15 @@ export function OrderServicesPage() {
           onSaved={handleSaved}
           open={sheetOpen}
           orderId={orderId}
+        />
+      ) : null}
+
+      {validOrderId ? (
+        <OrderEditSheet
+          onOpenChange={setOrderEditOpen}
+          onSaved={handleOrderUpdated}
+          open={orderEditOpen}
+          order={order}
         />
       ) : null}
     </section>
