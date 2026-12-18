@@ -4,6 +4,7 @@ import { AppLayout } from '@/components/layouts/app-layout'
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/features/auth/auth.store'
 import { SignInPage, SignUpPage } from '@/features/auth/auth-pages'
+import { GuidePage } from '@/features/guide/guide-page'
 import { OrderCreatePage } from '@/features/orders/order-create-page'
 import { OrderServicesPage } from '@/features/orders/order-services-page'
 import { OrdersPage } from '@/features/orders/orders-page'
@@ -56,6 +57,7 @@ export const router = createHashRouter([
           { path: '/orders/new', element: <OrderCreatePage /> },
           { path: '/orders/:orderId/services', element: <OrderServicesPage /> },
           { path: '/recap', element: <RecapPage /> },
+          { path: '/guide', element: <GuidePage /> },
           { path: '/users', element: <UsersPage /> },
           { path: '/users/new', element: <UserCreatePage /> },
           { path: '/users/:userId', element: <UserDetailPage /> },
