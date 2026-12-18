@@ -1,9 +1,18 @@
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MonthlyRecapResult } from '@/api/recap'
 import * as recapApi from '@/api/recap'
 import { RecapPage } from '@/features/recap/recap-page'
+import * as reportExport from '@/features/recap/report/report-export'
+import { getCurrentYearMonthJakarta } from '@/lib/recap-calculator'
+import { makeFilledRecapResult } from '../../helpers/recap'
+
+vi.mock('@/features/recap/report/report-export', () => ({
+  downloadRecapCsv: vi.fn(),
+  downloadRecapXlsx: vi.fn(),
+}))
 
 vi.mock('@/api/recap', async () => {
   const actual = await vi.importActual<typeof import('@/api/recap')>('@/api/recap')
@@ -13,9 +22,9 @@ vi.mock('@/api/recap', async () => {
   }
 })
 
-function renderRecapPage() {
+function renderRecapPage(entry = '/recap') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[entry]}>
       <RecapPage />
     </MemoryRouter>,
   )
@@ -147,10 +156,83 @@ describe('RecapPage', () => {
     renderRecapPage()
 
     expect(await screen.findByText('Jumlah Pesanan')).toBeInTheDocument()
-    expect(screen.getByText(/Belum ada pesanan di/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Belum ada pesanan di/, { selector: '[data-slot="empty-title"]' }),
+    ).toBeInTheDocument()
     expect(screen.getByText('Catat pesanan baru').closest('a')).toHaveAttribute(
       'href',
       '/orders/new',
     )
+  })
+
+  it('export panel disables spreadsheet on empty month', async () => {
+    const current = getCurrentYearMonthJakarta()
+    vi.mocked(recapApi.getMonthlyRecap).mockResolvedValue(makeEmptyResult(current, []))
+    renderRecapPage()
+
+    expect(await screen.findByText('Unduh Laporan')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^CSV/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Excel \(\.xlsx\)/ })).toBeDisabled()
+    expect(
+      screen.getByText('Belum ada pesanan di bulan ini untuk diekspor ke spreadsheet.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Lihat & Unduh PDF/ })).toHaveAttribute(
+      'href',
+      `/recap/report?month=${current}`,
+    )
+  })
+
+  it('csv button triggers download', async () => {
+    vi.mocked(recapApi.getMonthlyRecap).mockResolvedValue(makeFilledRecapResult('2026-12'))
+    renderRecapPage('/recap?month=2026-12')
+
+    await userEvent.click(await screen.findByRole('button', { name: /^CSV/ }))
+    expect(reportExport.downloadRecapCsv).toHaveBeenCalledWith(
+      expect.objectContaining({ month: '2026-12', isEmpty: false }),
+    )
+  })
+
+  it('excel button shows busy state and friendly error', async () => {
+    let rejectExport: (error: Error) => void = () => {}
+    vi.mocked(reportExport.downloadRecapXlsx).mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectExport = reject
+        }),
+    )
+    vi.mocked(recapApi.getMonthlyRecap).mockResolvedValue(makeFilledRecapResult('2026-12'))
+    renderRecapPage('/recap?month=2026-12')
+
+    const excel = await screen.findByRole('button', { name: /Excel \(\.xlsx\)/ })
+    await userEvent.click(excel)
+    expect(screen.getByRole('button', { name: /Menyiapkan Excel/ })).toBeDisabled()
+    rejectExport(new Error('worker gagal'))
+    expect(
+      await screen.findByText('File Excel gagal dibuat. Coba lagi atau gunakan CSV.'),
+    ).toBeInTheDocument()
+  })
+
+  it('export disabled while loading', async () => {
+    vi.mocked(recapApi.getMonthlyRecap).mockReturnValue(new Promise(() => {}))
+    renderRecapPage('/recap?month=2026-12')
+    expect(await screen.findByRole('button', { name: /^CSV/ })).toBeDisabled()
+    expect(screen.queryByRole('link', { name: /Lihat & Unduh PDF/ })).not.toBeInTheDocument()
+  })
+
+  it('reads month from query and skips auto-select', async () => {
+    vi.mocked(recapApi.getMonthlyRecap).mockResolvedValue(makeEmptyResult('2026-11', ['2026-12']))
+    renderRecapPage('/recap?month=2026-11')
+
+    expect(await screen.findByText('Unduh Laporan')).toBeInTheDocument()
+    expect(recapApi.getMonthlyRecap).toHaveBeenCalledTimes(1)
+    expect(recapApi.getMonthlyRecap).toHaveBeenCalledWith({ from: '2026-11', to: '2026-11' })
+  })
+
+  it('shows contextual guide link', async () => {
+    vi.mocked(recapApi.getMonthlyRecap).mockResolvedValue(makeFilledRecapResult('2026-12'))
+    renderRecapPage('/recap?month=2026-12')
+    expect(
+      (await screen.findAllByRole('link', { name: 'Panduan halaman ini' }))[0],
+    ).toHaveAttribute('href', '/guide?tab=rekap')
   })
 })
