@@ -18,6 +18,7 @@ import numpy as np
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
+import openai
 from openai import OpenAI
 from pydantic import BaseModel, Field, field_validator
 
@@ -793,11 +794,83 @@ def parse_with_tf_hybrid(prep: PreprocessResult, *, source_channel_hint: SourceC
 
 
 class AiQuotaExceededError(Exception):
-    pass
+    """OpenRouter answered HTTP 429 (daily free-tier limit, per-minute limit or provider congestion)."""
 
 
 class AiServiceUnavailableError(Exception):
-    pass
+    """Any other OpenRouter failure (auth, network, 5xx, empty or invalid output, missing API key)."""
+
+
+class AiCreditsExhaustedError(AiServiceUnavailableError):
+    """OpenRouter answered HTTP 402: the account has insufficient credits."""
+
+
+_RATE_LIMIT_HEADERS = ("retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset")
+_LOG_TEXT_LIMIT = 300
+
+
+def _log_safe(value: object) -> str | None:
+    """Short, secret-free string for logs. Never pass chat text (raw or masked) here."""
+    if value is None:
+        return None
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+    for secret in (OPENROUTER_API_KEY, INTERNAL_KEY):
+        if secret:
+            text = text.replace(secret, "***")
+    return text[:_LOG_TEXT_LIMIT]
+
+
+def _openrouter_error_body(body: object) -> dict:
+    """Pull OpenRouter's ``error.message`` / ``error.code`` / ``error.metadata`` out of a response body."""
+    if not isinstance(body, dict):
+        return {}
+    err = body.get("error", body)
+    if not isinstance(err, dict):
+        return {}
+    details: dict = {"error_message": _log_safe(err.get("message")), "error_code": err.get("code")}
+    metadata = err.get("metadata")
+    if isinstance(metadata, dict):
+        details["provider"] = _log_safe(metadata.get("provider_name"))
+        details["upstream_error"] = _log_safe(metadata.get("raw"))
+    return details
+
+
+def _log_openrouter_failure(reason: str, *, exc: BaseException | None = None, body: object = None) -> None:
+    """One WARNING line per OpenRouter failure so Railway logs show *why* the fallback ran.
+
+    Logs exception class, HTTP status, OpenRouter's error message / provider / upstream error,
+    the configured model and rate-limit headers. Never logs the API key, the internal key or chat text.
+    """
+    details: dict = {"reason": reason, "model": OPENROUTER_MODEL}
+    if exc is not None:
+        details["error_class"] = type(exc).__name__
+        details["status"] = getattr(exc, "status_code", None)
+        if isinstance(exc, openai.APIStatusError):
+            details.update(_openrouter_error_body(exc.body))
+            if isinstance(exc.body, str):  # non-JSON error page
+                details["error_message"] = _log_safe(exc.body)
+            headers = exc.response.headers
+            rate = {h: headers.get(h) for h in _RATE_LIMIT_HEADERS if headers.get(h) is not None}
+            if rate:
+                details["rate_limit_headers"] = rate
+        else:
+            details["error_message"] = _log_safe(str(exc))
+    if body is not None:
+        details.update(_openrouter_error_body(body))
+    logger.warning("OpenRouter failure: %s", json.dumps({k: v for k, v in details.items() if v is not None}, ensure_ascii=False))
+
+
+def _classify_openrouter_exception(exc: Exception) -> Exception:
+    """Map an OpenAI SDK exception to the service's error types by type/HTTP status, never by message text."""
+    status_code = exc.status_code if isinstance(exc, openai.APIStatusError) else None
+    if isinstance(exc, openai.RateLimitError) or status_code == 429:
+        return AiQuotaExceededError("Batas pemakaian OpenRouter tercapai (HTTP 429).")
+    if status_code == 402:
+        return AiCreditsExhaustedError("Kredit OpenRouter tidak mencukupi (HTTP 402).")
+    if status_code in (401, 403):
+        return AiServiceUnavailableError(f"OpenRouter menolak kredensial (HTTP {status_code}).")
+    suffix = f" (HTTP {status_code})" if status_code else ""
+    return AiServiceUnavailableError(f"OpenRouter tidak dapat dihubungi: {type(exc).__name__}{suffix}.")
 
 
 _SYSTEM_PROMPT = """Kamu adalah asisten ekstraksi data pesanan katering untuk UMKM "Masakan Kartika".
@@ -897,6 +970,7 @@ def parse_with_openrouter(prep: PreprocessResult, *, source_channel_hint: Source
     if not prep.normalized_text.strip():
         return ParseOrderChatResponse(outcome="empty_input", warnings=["Teks chat kosong."], draft=None)
     if not OPENROUTER_API_KEY:
+        _log_openrouter_failure("OPENROUTER_API_KEY is not configured")
         raise AiServiceUnavailableError("OPENROUTER_API_KEY belum dikonfigurasi.")
 
     client = OpenAI(
@@ -917,19 +991,27 @@ def parse_with_openrouter(prep: PreprocessResult, *, source_channel_hint: Source
             messages=[{"role": "system", "content": _SYSTEM_PROMPT}, {"role": "user", "content": user_prompt}],
         )
     except Exception as exc:
-        msg = str(exc).lower()
-        if "429" in msg or "rate" in msg or "quota" in msg:
-            raise AiQuotaExceededError("Kuota/rate-limit OpenRouter tercapai.") from exc
-        raise AiServiceUnavailableError(f"OpenRouter error: {type(exc).__name__}: {exc}") from exc
+        _log_openrouter_failure("chat.completions.create raised", exc=exc)
+        raise _classify_openrouter_exception(exc) from exc
 
     content = resp.choices[0].message.content if resp.choices else None
     if not content:
+        # OpenRouter can answer HTTP 200 with {"error": {...}} instead of choices (e.g. upstream 429).
+        error_body = {"error": (getattr(resp, "model_extra", None) or {}).get("error")}
+        _log_openrouter_failure("empty completion", body=error_body)
+        code = error_body["error"].get("code") if isinstance(error_body["error"], dict) else None
+        if code == 429:
+            raise AiQuotaExceededError("Batas pemakaian OpenRouter tercapai (HTTP 429).")
+        if code == 402:
+            raise AiCreditsExhaustedError("Kredit OpenRouter tidak mencukupi (HTTP 402).")
         raise AiServiceUnavailableError("Respons kosong dari OpenRouter.")
 
     try:
         data = _extract_json_object(content)
     except Exception as exc:
-        raise AiServiceUnavailableError(f"Output OpenRouter bukan JSON valid: {exc}") from exc
+        # Log only the exception class: its message or the model output may quote chat text.
+        _log_openrouter_failure(f"completion is not valid JSON ({type(exc).__name__})")
+        raise AiServiceUnavailableError(f"Output OpenRouter bukan JSON valid ({type(exc).__name__}).") from exc
 
     try:
         services = []
@@ -978,7 +1060,9 @@ def parse_with_openrouter(prep: PreprocessResult, *, source_channel_hint: Source
             services=services,
         )
     except Exception as exc:
-        raise AiServiceUnavailableError(f"Output model AI tidak memenuhi skema: {exc}") from exc
+        # Validation messages echo the offending (chat-derived) values: keep them out of logs/responses.
+        _log_openrouter_failure(f"completion does not match the draft schema ({type(exc).__name__})")
+        raise AiServiceUnavailableError(f"Output model AI tidak memenuhi skema ({type(exc).__name__}).") from exc
 
     raw_uncertain = data.get("uncertain_fields")
     raw_warnings = data.get("warnings")
@@ -1043,14 +1127,23 @@ def _run_pipeline(
     if mode == "tf_hybrid":
         return parse_with_tf_hybrid(prep, source_channel_hint=source_channel_hint)
 
+    # Each OpenRouter failure was already logged (class, HTTP status, provider error, model,
+    # rate-limit headers) inside parse_with_openrouter before we fall back here.
     try:
         return parse_with_openrouter(prep, source_channel_hint=source_channel_hint)
     except AiQuotaExceededError as exc:
         if ALLOW_RULE_FALLBACK:
             res = parse_with_tf_hybrid(prep, source_channel_hint=source_channel_hint)
-            res.warnings.append("Kuota OpenRouter penuh; memakai model TensorFlow Hybrid.")
+            res.warnings.append("Batas pemakaian OpenRouter tercapai; memakai model TensorFlow Hybrid.")
             return res
         raise HTTPException(status_code=429, detail={"code": "AI_QUOTA_EXCEEDED", "message": str(exc)}) from exc
+    except AiCreditsExhaustedError as exc:
+        if ALLOW_RULE_FALLBACK:
+            res = parse_with_tf_hybrid(prep, source_channel_hint=source_channel_hint)
+            res.warnings.append("Kredit OpenRouter tidak mencukupi; memakai model TensorFlow Hybrid.")
+            return res
+        # Express only knows 429/503: insufficient credits is "service unavailable" for the app.
+        raise HTTPException(status_code=503, detail={"code": "AI_SERVICE_UNAVAILABLE", "message": str(exc)}) from exc
     except AiServiceUnavailableError as exc:
         if ALLOW_RULE_FALLBACK:
             res = parse_with_tf_hybrid(prep, source_channel_hint=source_channel_hint)
