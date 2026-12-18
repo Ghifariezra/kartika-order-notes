@@ -149,6 +149,33 @@ describe('buildRecapReport', () => {
     expect(report.serviceRows[1].orderTotal).toBe('2000000')
   })
 
+  it('formats numeric menu quantities without trailing decimals', () => {
+    const order = makeTestOrder({
+      id: '9',
+      services: [
+        makeService({
+          id: '91',
+          order_id: '9',
+          menu_items: [
+            makeMenuItem({ id: 'a', item_name: 'Ayam', quantity: '10.00', quantity_unit: 'pcs' }),
+            makeMenuItem({
+              id: 'b',
+              item_name: 'Sambal',
+              quantity: '2.50',
+              quantity_unit: 'kg',
+              sort_order: 2,
+            }),
+          ],
+        }),
+      ],
+    })
+    const report = build({
+      breakdown: { ...breakdown, orders: [{ ...breakdown.orders[0], id: '9' }] },
+      orders: [order],
+    })
+    expect(report.serviceRows[0].menu).toBe('10 pcs Ayam; 2,5 kg Sambal')
+  })
+
   it('handles null amounts', () => {
     const report = build()
     expect(report.orderRows[1].nominal).toBeNull()

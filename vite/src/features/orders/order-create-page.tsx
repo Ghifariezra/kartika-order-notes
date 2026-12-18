@@ -327,7 +327,7 @@ export function OrderCreatePage() {
                         setParseErrorInfo(null)
                         setClarificationWarnings([])
                       }}
-                      className="h-10 rounded-full px-4"
+                      className="h-11 rounded-full px-4"
                       type="button"
                       variant="outline"
                     >

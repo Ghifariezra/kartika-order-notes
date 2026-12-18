@@ -182,6 +182,14 @@ describe('RecapPage', () => {
     )
   })
 
+  it('guides Excel users to the xlsx option', async () => {
+    vi.mocked(recapApi.getMonthlyRecap).mockResolvedValue(makeFilledRecapResult('2026-12'))
+    renderRecapPage('/recap?month=2026-12')
+    expect(
+      await screen.findByText(/Pakai Microsoft Excel\? Pilih Excel \(\.xlsx\)/),
+    ).toBeInTheDocument()
+  })
+
   it('csv button triggers download', async () => {
     vi.mocked(recapApi.getMonthlyRecap).mockResolvedValue(makeFilledRecapResult('2026-12'))
     renderRecapPage('/recap?month=2026-12')

@@ -94,12 +94,20 @@ function toPercent(value: number, total: number): number {
   return total > 0 ? Math.round((value / total) * 100) : 0
 }
 
+function formatQuantity(value: string): string {
+  const numeric = Number(value)
+  return Number.isFinite(numeric)
+    ? numeric.toLocaleString('id-ID', { maximumFractionDigits: 2 })
+    : value
+}
+
 function formatMenu(items: readonly OrderMenuItem[]): string {
   return [...items]
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((item) => {
-      const quantity = [item.quantity, item.quantity_unit].filter(Boolean).join(' ')
-      return quantity && item.quantity ? `${quantity} ${item.item_name}` : item.item_name
+      if (!item.quantity) return item.item_name
+      const quantity = [formatQuantity(item.quantity), item.quantity_unit].filter(Boolean).join(' ')
+      return `${quantity} ${item.item_name}`
     })
     .join('; ')
 }

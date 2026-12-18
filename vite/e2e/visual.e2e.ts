@@ -36,6 +36,27 @@ test.describe('validasi visual & overflow', () => {
     }
   })
 
+  test('chip bulan dan contoh chat minimal 44px', async ({ page }) => {
+    await mockApi(page, { authenticated: true, orders: reportOrders })
+    await page.goto('#/recap?month=2026-12')
+    const monthChip = page.getByRole('button', { name: 'Desember 2026' })
+    await expect(monthChip).toBeVisible()
+    expect((await monthChip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+
+    await page.goto('#/orders/new')
+    await page.reload()
+    const presets = page
+      .getByText('Contoh chat cepat untuk dicoba:')
+      .locator('..')
+      .getByRole('button')
+    await expect(presets.first()).toBeVisible()
+    for (const box of await presets.evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().height),
+    )) {
+      expect(box).toBeGreaterThanOrEqual(44)
+    }
+  })
+
   test('langkah-langkah tutorial', async ({ page }, testInfo) => {
     await mockApi(page, { authenticated: true, orders: reportOrders, onboardingDone: false })
     await page.goto('#/orders')

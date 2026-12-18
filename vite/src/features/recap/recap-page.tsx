@@ -250,7 +250,7 @@ export function RecapPage() {
               </span>
               {availableMonths.map((month) => (
                 <Button
-                  className="h-10 rounded-full px-4"
+                  className="h-11 rounded-full px-4"
                   key={month}
                   onClick={() => selectMonthManually(month)}
                   type="button"

@@ -107,6 +107,9 @@ export function RecapExportPanel({ report, month, disabled }: RecapExportPanelPr
         </Button>
       </div>
 
+      <p className="text-pretty text-xs text-muted-foreground">
+        Pakai Microsoft Excel? Pilih Excel (.xlsx). CSV cocok untuk Google Sheets.
+      </p>
       {!unavailable && isEmptyMonth ? (
         <p className="text-pretty text-xs text-muted-foreground">
           Belum ada pesanan di bulan ini untuk diekspor ke spreadsheet.

@@ -315,6 +315,10 @@ export function GuideRecap() {
             </>,
           ]}
         />
+        <Callout title="Excel atau Google Sheets?">
+          Untuk Microsoft Excel pilih <strong>Excel (.xlsx)</strong> agar kolom langsung rapi. File{' '}
+          <strong>CSV</strong> paling cocok dibuka di Google Sheets.
+        </Callout>
         <Callout title="Tips di HP">
           Di Android pilih printer <strong>Simpan sebagai PDF</strong>. Di iPhone, tekan ikon
           bagikan pada pratinjau cetak lalu simpan ke File.
