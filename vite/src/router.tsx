@@ -9,6 +9,7 @@ import { OrderCreatePage } from '@/features/orders/order-create-page'
 import { OrderServicesPage } from '@/features/orders/order-services-page'
 import { OrdersPage } from '@/features/orders/orders-page'
 import { RecapPage } from '@/features/recap/recap-page'
+import { RecapReportPage } from '@/features/recap/report/recap-report-page'
 import { UserCreatePage } from '@/features/users/user-create-page'
 import { UserDetailPage } from '@/features/users/user-detail-page'
 import { UsersPage } from '@/features/users/users-page'
@@ -63,6 +64,7 @@ export const router = createHashRouter([
           { path: '/users/:userId', element: <UserDetailPage /> },
         ],
       },
+      { path: '/recap/report', element: <RecapReportPage /> },
     ],
   },
   { path: '*', element: <NotFoundPage /> },
