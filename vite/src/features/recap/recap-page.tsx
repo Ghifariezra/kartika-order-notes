@@ -58,7 +58,7 @@ function SectionCard({
   className?: string
 }) {
   return (
-    <section className={cn('rounded-2xl border bg-card shadow-xs', className)}>
+    <section className={cn('min-w-0 rounded-2xl border bg-card shadow-xs', className)}>
       <header className="space-y-0.5 border-b px-4 py-3.5 sm:px-5">
         <h2 className="text-base font-semibold">{title}</h2>
         {description ? (
@@ -295,7 +295,7 @@ export function RecapPage() {
         </Alert>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="min-w-0 space-y-5">
           {isLoading ? (
             <div className="space-y-4">
@@ -349,7 +349,7 @@ export function RecapPage() {
                   </Empty>
                 </div>
               ) : (
-                <div className="grid gap-4 xl:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                   <SectionCard
                     description="Perbandingan porsi Pagi, Siang, dan Malam"
                     title="Porsi per Jadwal Makan"

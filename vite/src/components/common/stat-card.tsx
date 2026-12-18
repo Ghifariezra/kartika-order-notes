@@ -19,13 +19,21 @@ export function StatCard({ label, value, icon: Icon, tone = 'primary', hint }: S
   return (
     <div className="flex min-w-0 items-center gap-3 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
       <span
-        className={cn('grid size-11 shrink-0 place-items-center rounded-xl', TONE_CLASSES[tone])}
+        className={cn(
+          'grid size-11 shrink-0 place-items-center rounded-xl lg:size-10',
+          TONE_CLASSES[tone],
+        )}
       >
         <Icon aria-hidden="true" className="size-5" />
       </span>
       <div className="min-w-0">
         <p className="text-sm font-medium text-muted-foreground">{label}</p>
-        <p className="truncate text-xl font-bold tabular-nums sm:text-2xl">{value}</p>
+        <p
+          className="text-xl leading-tight font-bold [overflow-wrap:anywhere] tabular-nums lg:text-[1.375rem]"
+          data-slot="stat-value"
+        >
+          {value}
+        </p>
         {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       </div>
     </div>

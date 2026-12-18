@@ -31,7 +31,7 @@ export function CreateStepper({ current }: { current: 1 | 2 | 'done' }) {
             >
               {isDone ? <Check aria-hidden="true" className="size-4" /> : stepNumber}
             </span>
-            <span className="truncate">{label}</span>
+            <span className="leading-tight">{label}</span>
           </li>
         )
       })}

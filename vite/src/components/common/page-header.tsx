@@ -12,7 +12,7 @@ interface PageHeaderProps {
 
 export function PageHeader({ eyebrow, title, description, helpTab, actions }: PageHeaderProps) {
   return (
-    <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <header className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
       <div className="flex min-w-0 items-start gap-2">
         <div className="min-w-0 flex-1 space-y-1">
           {eyebrow ? (
