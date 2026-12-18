@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
 import { E2E_API_URL } from '../playwright.config'
 import { mockApi } from './support/mock-api'
@@ -18,6 +19,9 @@ async function waitForActiveServiceWorker(page: Page) {
 }
 
 test.describe('PWA', () => {
+  // Test terakhir mengubah dist/sw.js untuk meniru deploy versi baru; jalankan berurutan.
+  test.describe.configure({ mode: 'serial' })
+
   test('manifest describes the installable Kartika app with reachable icons', async ({
     page,
     request,
@@ -82,5 +86,25 @@ test.describe('PWA', () => {
     expect(
       cachedUrls.every((url) => url.startsWith('http://127.0.0.1:4174/kartika-order-notes/')),
     ).toBe(true)
+  })
+
+  test('a newly deployed version waits for Muat ulang and keeps what the user typed', async ({
+    page,
+  }, testInfo) => {
+    await mockApi(page)
+    await page.goto('#/auth/sign-in')
+    await waitForActiveServiceWorker(page)
+    await page.getByLabel('Email').fill('draft@example.com')
+
+    appendFileSync('dist/sw.js', `\n// e2e new version ${testInfo.project.name} ${Date.now()}\n`)
+    await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update())
+
+    const prompt = page.getByRole('status').filter({ hasText: 'Versi baru tersedia' })
+    await expect(prompt).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByLabel('Email')).toHaveValue('draft@example.com')
+
+    await page.getByRole('button', { name: 'Nanti' }).click()
+    await expect(prompt).toBeHidden()
+    await expect(page.getByLabel('Email')).toHaveValue('draft@example.com')
   })
 })

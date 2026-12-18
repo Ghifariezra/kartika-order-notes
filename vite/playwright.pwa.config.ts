@@ -9,6 +9,7 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: '**/pwa.e2e.ts',
   fullyParallel: false,
+  workers: 1,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? [['github'], ['list']] : [['list']],
