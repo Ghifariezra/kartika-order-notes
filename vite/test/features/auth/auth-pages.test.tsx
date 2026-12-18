@@ -127,6 +127,35 @@ describe('SignInPage', () => {
 
     expect(await screen.findByText('Form sign-up')).toBeInTheDocument()
   })
+
+  it('tidak menampilkan error timeout init (/auth/me) sebelum user submit', () => {
+    useAuthStore.setState({
+      status: 'error',
+      error: 'Permintaan ke API melewati batas waktu. Coba lagi.',
+      errorSource: 'init',
+    })
+    renderSignIn()
+
+    expect(
+      screen.queryByText('Permintaan ke API melewati batas waktu. Coba lagi.'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('menampilkan notice sesi berakhir (errorSource=expired) dan menghapusnya saat mengetik', async () => {
+    useAuthStore.setState({
+      status: 'unauthenticated',
+      error: 'Sesi telah berakhir. Silakan masuk kembali.',
+      errorSource: 'expired',
+    })
+    renderSignIn()
+
+    expect(screen.getByText('Sesi telah berakhir. Silakan masuk kembali.')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByLabelText('Email'), 'a')
+    expect(
+      screen.queryByText('Sesi telah berakhir. Silakan masuk kembali.'),
+    ).not.toBeInTheDocument()
+  })
 })
 
 describe('SignUpPage', () => {
@@ -187,5 +216,17 @@ describe('SignUpPage', () => {
     submitFormOf(screen.getByRole('button', { name: 'Daftar' }))
 
     expect(await screen.findByText('Email sudah terdaftar.')).toBeInTheDocument()
+  })
+
+  it('tidak membocorkan error login sebelumnya (errorSource=submit) ke halaman daftar', () => {
+    useAuthStore.setState({
+      error: 'Email atau password salah',
+      errorSource: 'submit',
+    })
+    renderSignUp()
+
+    expect(screen.queryByText('Email atau password salah')).not.toBeInTheDocument()
+    expect(useAuthStore.getState().error).toBeNull()
+    expect(useAuthStore.getState().errorSource).toBeNull()
   })
 })
