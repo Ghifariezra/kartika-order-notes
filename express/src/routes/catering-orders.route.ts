@@ -35,7 +35,5 @@ export function createCateringOrdersRouter(
         ...(requireOrderOwner ? [requireOrderOwner] : []),
         controller.delete,
     );
-    router.patch("/:orderId", ...(requireOrderOwner ? [requireOrderOwner] : []), controller.update);
-    router.delete("/:orderId", ...(requireOrderOwner ? [requireOrderOwner] : []), controller.delete);
     return router;
 }
