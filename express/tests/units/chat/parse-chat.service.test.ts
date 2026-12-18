@@ -125,6 +125,21 @@ describe("HttpAiParserClient", () => {
                 baseUrl: "https://ai.example.test",
                 fetchImpl: async () => new Response("not-json", { status: 200 }),
             }),
+            new HttpAiParserClient({
+                baseUrl: "https://ai.example.test",
+                timeoutMs: 15,
+                fetchImpl: async (_url, init) =>
+                    ({
+                        ok: true,
+                        status: 200,
+                        json: () =>
+                            new Promise((_resolve, reject) => {
+                                init?.signal?.addEventListener("abort", () => {
+                                    reject(new DOMException("Aborted", "AbortError"));
+                                });
+                            }),
+                    }) as unknown as Response,
+            }),
         ];
 
         for (const client of failingClients) {

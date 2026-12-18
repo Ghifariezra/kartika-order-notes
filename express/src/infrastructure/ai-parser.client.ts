@@ -44,45 +44,49 @@ export class HttpAiParserClient implements AiParserClient {
             headers["X-Internal-Key"] = this.internalKey;
         }
 
-        let response: Response;
         try {
-            response = await this.fetchImpl(this.endpointUrl, {
-                method: "POST",
-                headers,
-                body: JSON.stringify(input),
-                redirect: "error",
-                signal: controller.signal,
-            });
-        } catch {
-            throw new ServiceUnavailableError(
-                "AI_SERVICE_UNAVAILABLE",
-                "Layanan AI sedang tidak tersedia atau melewati batas waktu. Silakan isi formulir secara manual.",
-            );
+            let response: Response;
+            try {
+                response = await this.fetchImpl(this.endpointUrl, {
+                    method: "POST",
+                    headers,
+                    body: JSON.stringify(input),
+                    redirect: "error",
+                    signal: controller.signal,
+                });
+            } catch {
+                throw new ServiceUnavailableError(
+                    "AI_SERVICE_UNAVAILABLE",
+                    "Layanan AI sedang tidak tersedia atau melewati batas waktu. Silakan isi formulir secara manual.",
+                );
+            }
+
+            if (response.status === 429) {
+                throw new TooManyRequestsError(
+                    "AI_QUOTA_EXCEEDED",
+                    "Kuota layanan AI sedang habis. Silakan isi formulir secara manual.",
+                );
+            }
+
+            if (!response.ok) {
+                throw new ServiceUnavailableError(
+                    "AI_SERVICE_UNAVAILABLE",
+                    "Layanan AI sedang tidak tersedia. Silakan isi formulir secara manual.",
+                );
+            }
+
+            try {
+                return (await response.json()) as unknown;
+            } catch {
+                throw new ServiceUnavailableError(
+                    "AI_SERVICE_UNAVAILABLE",
+                    controller.signal.aborted
+                        ? "Layanan AI sedang tidak tersedia atau melewati batas waktu. Silakan isi formulir secara manual."
+                        : "Respons layanan AI tidak valid. Silakan isi formulir secara manual.",
+                );
+            }
         } finally {
             clearTimeout(timeoutId);
-        }
-
-        if (response.status === 429) {
-            throw new TooManyRequestsError(
-                "AI_QUOTA_EXCEEDED",
-                "Kuota layanan AI sedang habis. Silakan isi formulir secara manual.",
-            );
-        }
-
-        if (!response.ok) {
-            throw new ServiceUnavailableError(
-                "AI_SERVICE_UNAVAILABLE",
-                "Layanan AI sedang tidak tersedia. Silakan isi formulir secara manual.",
-            );
-        }
-
-        try {
-            return (await response.json()) as unknown;
-        } catch {
-            throw new ServiceUnavailableError(
-                "AI_SERVICE_UNAVAILABLE",
-                "Respons layanan AI tidak valid. Silakan isi formulir secara manual.",
-            );
         }
     }
 }
