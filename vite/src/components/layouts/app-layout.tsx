@@ -93,6 +93,9 @@ export function AppLayout() {
     }
   }
 
+  const visibleNavigation = import.meta.env.DEV
+    ? navigation
+    : navigation.filter((item) => item.to !== '/users')
   const currentTitle = getPageSectionTitle(location.pathname)
 
   return (
@@ -118,7 +121,7 @@ export function AppLayout() {
             <SidebarGroupLabel>Operasional</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {navigation.map((item) => {
+                {visibleNavigation.map((item) => {
                   const Icon = item.icon
                   const active = item.isActive(location.pathname)
 
@@ -228,8 +231,8 @@ export function AppLayout() {
           aria-label="Navigasi utama ponsel"
           className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
         >
-          <div className="grid grid-cols-4">
-            {navigation.map((item) => {
+          <div className={visibleNavigation.length === 4 ? 'grid grid-cols-4' : 'grid grid-cols-3'}>
+            {visibleNavigation.map((item) => {
               const Icon = item.icon
               const active = item.isActive(location.pathname)
 

@@ -12,6 +12,7 @@ import {
 import { ApiRequestError, setUnauthorizedHandler } from '@/api/client'
 
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'error'
+export type AuthErrorSource = 'init' | 'expired' | 'submit' | null
 
 interface AuthState {
   status: AuthStatus
@@ -19,10 +20,12 @@ interface AuthState {
   expiresAt: string | null
   sessionType: AuthSession['session_type'] | null
   error: string | null
+  errorSource: AuthErrorSource
   initialize: () => Promise<void>
   signIn: (input: SignInInput) => Promise<void>
   signUp: (input: SignUpInput) => Promise<void>
   signOut: () => Promise<void>
+  clearError: () => void
 }
 
 let initializationPromise: Promise<void> | null = null
@@ -42,6 +45,7 @@ function applySession(session: AuthSession) {
     expiresAt: session.expires_at,
     sessionType: session.session_type,
     error: null,
+    errorSource: null,
   }
 }
 
@@ -52,6 +56,7 @@ function clearSession() {
     expiresAt: null,
     sessionType: null,
     error: null,
+    errorSource: null,
   }
 }
 
@@ -61,12 +66,15 @@ export const useAuthStore = create<AuthState>((set) => ({
   expiresAt: null,
   sessionType: null,
   error: null,
+  errorSource: null,
+
+  clearError: () => set({ error: null, errorSource: null }),
 
   initialize: () => {
     if (initializationPromise) return initializationPromise
 
     initializationPromise = (async () => {
-      set({ status: 'loading', error: null })
+      set({ status: 'loading', error: null, errorSource: null })
 
       try {
         const session = await getCurrentUser()
@@ -78,6 +86,7 @@ export const useAuthStore = create<AuthState>((set) => ({
           set({
             status: 'error',
             error: getErrorMessage(error),
+            errorSource: 'init',
           })
         }
       } finally {
@@ -89,25 +98,25 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   signIn: async (input) => {
-    set({ error: null })
+    set({ error: null, errorSource: null })
 
     try {
       const session = await requestSignIn(input)
       set(applySession(session))
     } catch (error) {
-      set({ error: getErrorMessage(error) })
+      set({ error: getErrorMessage(error), errorSource: 'submit' })
       throw error
     }
   },
 
   signUp: async (input) => {
-    set({ error: null })
+    set({ error: null, errorSource: null })
 
     try {
       const session = await requestSignUp(input)
       set(applySession(session))
     } catch (error) {
-      set({ error: getErrorMessage(error) })
+      set({ error: getErrorMessage(error), errorSource: 'submit' })
       throw error
     }
   },
@@ -122,7 +131,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         return
       }
 
-      set({ error: getErrorMessage(error) })
+      set({ error: getErrorMessage(error), errorSource: 'submit' })
       throw error
     }
   },
@@ -135,5 +144,6 @@ setUnauthorizedHandler(() => {
     expiresAt: null,
     sessionType: null,
     error: 'Sesi telah berakhir. Silakan masuk kembali.',
+    errorSource: 'expired',
   })
 })
