@@ -21,6 +21,7 @@ vi.mock('@/api/order-services', async () => {
   return {
     ...actual,
     deleteOrderService: vi.fn(),
+    updateOrderService: vi.fn(),
   }
 })
 
@@ -169,5 +170,69 @@ describe('OrderServicesPage', () => {
     expect(screen.queryByText('Nasi Uduk')).not.toBeInTheDocument()
     expect(screen.getByText('Empal Daging')).toBeInTheDocument()
     expect(screen.getByText('Jadwal makan berhasil dihapus.')).toBeInTheDocument()
+  })
+
+  it('mempertahankan detail pesanan yang sudah dimuat saat reload gagal', async () => {
+    const user = userEvent.setup()
+    const detail = makeOrderDetail()
+    vi.mocked(ordersApi.getCateringOrder)
+      .mockResolvedValueOnce(detail)
+      .mockRejectedValueOnce(new Error('Gagal memuat ulang pesanan.'))
+    vi.mocked(orderServicesApi.updateOrderService).mockResolvedValue(detail.services[1])
+
+    renderOrderServicesPage('101')
+    await screen.findByText('Nasi Uduk')
+
+    const editButtons = screen.getAllByRole('button', { name: 'Edit jadwal' })
+    await user.click(editButtons[0])
+    await user.click(await screen.findByRole('button', { name: 'Simpan perubahan' }))
+
+    expect(await screen.findByText('Gagal memuat ulang pesanan.')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Seminar Pendidikan Nasional' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Nasi Uduk')).toBeInTheDocument()
+    expect(screen.getByText('Empal Daging')).toBeInTheDocument()
+  })
+
+  it('tetap menampilkan detail pesanan dan jadwal lama selama reload berlangsung', async () => {
+    const user = userEvent.setup()
+    const detail = makeOrderDetail()
+    let resolveReload: ((value: CateringOrder) => void) | undefined
+    const pendingReload = new Promise<CateringOrder>((resolve) => {
+      resolveReload = resolve
+    })
+
+    vi.mocked(ordersApi.getCateringOrder)
+      .mockResolvedValueOnce(detail)
+      .mockReturnValueOnce(pendingReload)
+    vi.mocked(orderServicesApi.updateOrderService).mockResolvedValue(detail.services[1])
+
+    renderOrderServicesPage('101')
+    await screen.findByText('Nasi Uduk')
+
+    const editButtons = screen.getAllByRole('button', { name: 'Edit jadwal' })
+    await user.click(editButtons[0])
+    await user.click(await screen.findByRole('button', { name: 'Simpan perubahan' }))
+
+    await waitFor(() => {
+      expect(ordersApi.getCateringOrder).toHaveBeenCalledTimes(2)
+    })
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Seminar Pendidikan Nasional' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Gedung Serbaguna Contoh/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tambah jadwal' })).toBeInTheDocument()
+    expect(screen.getByText('Nasi Uduk')).toBeInTheDocument()
+    expect(screen.getByText('Empal Daging')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('status', { name: 'Mengambil jadwal layanan' }),
+    ).not.toBeInTheDocument()
+
+    resolveReload?.(detail)
+    await waitFor(() => {
+      expect(screen.getByText('Perubahan jadwal makan berhasil disimpan.')).toBeInTheDocument()
+    })
   })
 })

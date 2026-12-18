@@ -75,6 +75,7 @@ export function OrderServicesPage() {
       setIsLoading(false)
       return
     }
+    setOrder((prev) => (prev?.id === orderId ? prev : null))
     setIsLoading(true)
     setErrorMessage('')
     try {
@@ -84,7 +85,6 @@ export function OrderServicesPage() {
       }
     } catch (error) {
       if (requestId === requestIdRef.current) {
-        setOrder(null)
         setErrorMessage(getApiErrorMessage(error))
       }
     } finally {
@@ -157,7 +157,7 @@ export function OrderServicesPage() {
             <h1 className="text-balance text-2xl font-semibold sm:text-3xl">
               {order?.event_label || `Pesanan #${orderId}`}
             </h1>
-            {!isLoading && !errorMessage && order ? (
+            {order ? (
               <Badge className="tabular-nums" variant="secondary">
                 {services.length} jadwal · {totalPortions.toLocaleString('id-ID')} porsi
               </Badge>
@@ -168,7 +168,7 @@ export function OrderServicesPage() {
           </p>
         </div>
 
-        {validOrderId && !isLoading && !errorMessage && order !== null ? (
+        {validOrderId && order !== null ? (
           <Button
             className="h-11 w-full sm:w-auto"
             onClick={openCreateSheet}
@@ -181,7 +181,7 @@ export function OrderServicesPage() {
         ) : null}
       </div>
 
-      {!isLoading && !errorMessage && order ? (
+      {order ? (
         <Card className="py-0">
           <CardContent className="space-y-3 p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -238,7 +238,7 @@ export function OrderServicesPage() {
         </Alert>
       ) : null}
 
-      {isLoading ? (
+      {isLoading && order === null ? (
         <div aria-label="Mengambil jadwal layanan" className="space-y-3" role="status">
           <Skeleton className="h-44 w-full rounded-2xl" />
           <Skeleton className="h-44 w-full rounded-2xl" />
@@ -251,7 +251,7 @@ export function OrderServicesPage() {
         </Alert>
       ) : null}
 
-      {!isLoading && !errorMessage && services.length === 0 ? (
+      {!isLoading && !errorMessage && order !== null && services.length === 0 ? (
         <Card>
           <CardContent className="py-10">
             <Empty>
@@ -273,7 +273,7 @@ export function OrderServicesPage() {
         </Card>
       ) : null}
 
-      {!isLoading && !errorMessage && services.length > 0 ? (
+      {order !== null && services.length > 0 ? (
         <div className="space-y-4">
           {services.map((service) => (
             <Card
