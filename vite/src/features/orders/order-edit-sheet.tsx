@@ -122,7 +122,10 @@ export function OrderEditSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <form className="flex flex-1 flex-col gap-4 p-4" onSubmit={(e) => void handleSubmit(e)}>
+        <form
+          className="flex flex-1 flex-col gap-4 p-4 pb-0"
+          onSubmit={(e) => void handleSubmit(e)}
+        >
           <div className="grid gap-1.5">
             <Label htmlFor="order-edit-label">Label acara (tanpa nama pribadi)</Label>
             <Input
@@ -211,7 +214,7 @@ export function OrderEditSheet({
             </Alert>
           ) : null}
 
-          <SheetFooter className="mt-auto flex-col-reverse gap-2 border-t px-0 pt-4 sm:flex-row">
+          <SheetFooter className="sticky bottom-0 z-10 -mx-4 mt-auto flex-col-reverse gap-2 border-t bg-popover px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:flex-row">
             <Button
               className="h-11"
               disabled={isSubmitting}
@@ -221,7 +224,7 @@ export function OrderEditSheet({
             >
               Batal
             </Button>
-            <Button className="h-11" disabled={isSubmitting} type="submit">
+            <Button className="h-12 text-base" disabled={isSubmitting} type="submit">
               {isSubmitting ? 'Menyimpan...' : 'Simpan perubahan'}
             </Button>
           </SheetFooter>
