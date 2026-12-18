@@ -19,6 +19,8 @@ import {
   SidebarTrigger,
 } from '@/components/ui/sidebar'
 import { useAuthStore } from '@/features/auth/auth.store'
+import { OnboardingTour } from '@/features/onboarding/onboarding-tour'
+import { RestartTourButton } from '@/features/onboarding/restart-tour-button'
 import { cn } from '@/lib/utils'
 
 function SidebarNavGroup({
@@ -166,6 +168,10 @@ export function AppLayout() {
         </SidebarContent>
 
         <SidebarFooter className="gap-2 border-t p-3">
+          <RestartTourButton
+            className="w-full justify-start text-muted-foreground group-data-[collapsible=icon]:hidden"
+            variant="ghost"
+          />
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground">
               {(user?.full_name?.[0] ?? 'K').toUpperCase()}
@@ -273,6 +279,7 @@ export function AppLayout() {
           </div>
         </nav>
       </SidebarInset>
+      <OnboardingTour />
     </SidebarProvider>
   )
 }

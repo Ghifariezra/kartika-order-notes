@@ -9,6 +9,7 @@ import {
   GuideRecap,
 } from '@/features/guide/guide-content'
 import { GUIDE_TABS, parseGuideTab } from '@/features/guide/guide-tabs'
+import { RestartTourButton } from '@/features/onboarding/restart-tour-button'
 
 export function GuidePage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -17,6 +18,7 @@ export function GuidePage() {
   return (
     <section className="space-y-5">
       <PageHeader
+        actions={<RestartTourButton className="hidden md:inline-flex" />}
         description="Cara memakai aplikasi, langkah demi langkah."
         eyebrow="Bantuan"
         title="Panduan Penggunaan"
@@ -38,7 +40,7 @@ export function GuidePage() {
         </div>
 
         <TabsContent value="ringkasan">
-          <GuideOverview />
+          <GuideOverview restartAction={<RestartTourButton className="w-full sm:w-auto" />} />
         </TabsContent>
         <TabsContent value="catat">
           <GuideCreate />
