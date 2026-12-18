@@ -131,6 +131,8 @@ describe('api/recap', () => {
     expect(result.availableMonths).toEqual(['2026-12', '2026-11'])
     expect(result.recap).toEqual(backendRecap)
     expect(result.breakdownByMonth['2026-12'].orders).toHaveLength(1)
+    expect(result.ordersByMonth['2026-12'].map((order) => order.id)).toEqual(['2'])
+    expect(result.ordersByMonth['2026-11'].map((order) => order.id)).toEqual(['1'])
   })
 
   it('memakai angka backend GET /orders/recap secara penuh meski daftar GET /orders melewati batas halaman', async () => {

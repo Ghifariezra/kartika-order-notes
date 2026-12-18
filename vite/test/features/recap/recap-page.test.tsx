@@ -38,6 +38,7 @@ function makeEmptyResult(month: string, availableMonths: string[] = []): Monthly
       ],
       summary: { orders: 0, portions: 0, nominal: '0' },
     },
+    ordersByMonth: {},
     breakdownByMonth: {
       [month]: {
         byChannel: { whatsapp: 0, tiktok: 0, langsung: 0, lainnya: 0, tidak_disebutkan: 0 },
@@ -100,6 +101,7 @@ describe('RecapPage', () => {
         ],
         summary: { orders: 1, portions: 50, nominal: '1500000' },
       },
+      ordersByMonth: {},
       breakdownByMonth: {
         '2026-11': {
           byChannel: { whatsapp: 0, tiktok: 0, langsung: 0, lainnya: 0, tidak_disebutkan: 1 },
