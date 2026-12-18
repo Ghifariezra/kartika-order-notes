@@ -1,16 +1,10 @@
-import { simulateParseOrderChat } from '@/features/orders/mock-order-draft'
-import { ApiRequestError } from './client'
+import { ApiRequestError, apiRequest } from './client'
 import type { MealPeriod, ServingStyle } from './order-services'
 import type { SourceChannel } from './orders'
 
 export const PARSE_CHAT_RAW_CHAT_MAX = 8000
-
-/**
- * Penanda mode pembacaan chat AI.
- * Saat endpoint POST /api/v1/orders/parse-chat (Issue #8) sudah aktif di Express,
- * ubah adapter parseOrderChat() di bawah untuk memanggil apiRequest('/orders/parse-chat', ...).
- */
-export const PARSE_CHAT_MODE = 'dummy' as const
+export const PARSE_CHAT_MODE = 'live' as const
+export const PARSE_CHAT_TIMEOUT_MS = 35_000
 
 export type ParseChatSimulationMode =
   | 'normal'
@@ -160,13 +154,14 @@ export function classifyParseChatError(error: unknown): ParseChatErrorInfo {
   }
 }
 
-export interface ParseChatOptions {
-  simulationMode?: ParseChatSimulationMode
-}
-
-export function parseOrderChat(
-  request: ParseChatRequest,
-  options: ParseChatOptions = {},
-): Promise<ParseChatResult> {
-  return simulateParseOrderChat(request, options.simulationMode ?? 'normal')
+export function parseOrderChat(request: ParseChatRequest): Promise<ParseChatResult> {
+  return apiRequest<ParseChatResult>(
+    '/orders/parse-chat',
+    {
+      method: 'POST',
+      requiresAuth: true,
+      body: JSON.stringify(request),
+    },
+    PARSE_CHAT_TIMEOUT_MS,
+  )
 }

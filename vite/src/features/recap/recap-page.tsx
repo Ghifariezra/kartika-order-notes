@@ -3,7 +3,6 @@ import {
   CalendarCheck,
   ChevronLeft,
   ChevronRight,
-  Database,
   MessageSquarePlus,
   RefreshCw,
   ShoppingBag,
@@ -13,7 +12,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
-import { getMonthlyRecap, type MonthlyRecapResult, RECAP_DATA_SOURCE } from '@/api/recap'
+import { getMonthlyRecap, type MonthlyRecapResult } from '@/api/recap'
 import { SourceChannelBadge } from '@/components/orders/order-badges'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -184,18 +183,14 @@ export function RecapPage() {
         </div>
       </div>
 
-      {RECAP_DATA_SOURCE === 'orders_client_aggregation' ? (
+      {recapResult?.truncated ? (
         <Alert className="border-primary/25 bg-primary/5 text-foreground">
-          <Database aria-hidden="true" className="size-4 text-primary" />
-          <AlertTitle className="text-sm font-semibold">
-            Data Pesanan Asli · Agregasi Sementara di Frontend
-          </AlertTitle>
+          <AlertTriangle aria-hidden="true" className="size-4 text-primary" />
+          <AlertTitle className="text-sm font-semibold">Daftar Rincian Pesanan Dibatasi</AlertTitle>
           <AlertDescription className="text-pretty text-xs text-foreground/80">
-            Angka rekap dihitung langsung dari pesanan asli Anda (GET /api/v1/orders) sesuai aturan
-            kontrak GET /api/v1/orders/recap yang masih dalam pengembangan di backend.
-            {recapResult?.truncated
-              ? ` Menampilkan agregasi dari ${recapResult.maxAggregatedOrders.toLocaleString('id-ID')} pesanan terbaru.`
-              : ''}
+            Angka KPI dan grafik rekap dihitung penuh oleh server (GET /api/v1/orders/recap). Daftar
+            rincian pesanan di bawah menampilkan hingga{' '}
+            {recapResult.maxAggregatedOrders.toLocaleString('id-ID')} pesanan terbaru.
           </AlertDescription>
         </Alert>
       ) : null}
