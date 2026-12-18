@@ -92,10 +92,10 @@ Aturan implementasi **[PROPOSED]**: setiap `UPDATE catering_orders` wajib menyer
 | `GET /orders/:orderId` | [EXISTING] | `requireAuth` + `requireOrderOwner` |
 | `GET/POST /orders/:orderId/services` | [EXISTING] | `requireAuth` + `requireOrderOwner` |
 | `GET/PATCH/DELETE /orders/:orderId/services/:serviceId` | [EXISTING] | `requireAuth` + `requireOrderOwner` |
-| `GET /orders/recap` | [SCHEMA ONLY] `recapQuerySchema` | `requireAuth` |
-| `POST /orders/parse-chat` | [SCHEMA ONLY] `parseChatRequestSchema` | `requireAuth` + rate limit |
-| `PATCH /orders/:orderId` | [SCHEMA ONLY] `updateCateringOrderSchema` | `requireAuth` + `requireOrderOwner` |
-| `DELETE /orders/:orderId` | [PROPOSED] | `requireAuth` + `requireOrderOwner` |
+| `GET /orders/recap` | [EXISTING] `recapQuerySchema` | `requireAuth` |
+| `POST /orders/parse-chat` | [EXISTING] `parseChatRequestSchema` | `requireAuth` + rate limit |
+| `PATCH /orders/:orderId` | [EXISTING] `updateCateringOrderSchema` | `requireAuth` + `requireOrderOwner` |
+| `DELETE /orders/:orderId` | [EXISTING] | `requireAuth` + `requireOrderOwner` |
 
 ### 3.2 Aturan routing (wajib)
 - Di `catering-orders.route.ts`, urutan route: `GET /recap` dan `POST /parse-chat` **sebelum** `/:orderId`. Jika terbalik, `"recap"` terbaca sebagai `orderId` dan gagal `VALIDATION_ERROR`.
@@ -154,8 +154,8 @@ Backend TIDAK memvalidasi `total_amount` terhadap jumlah `service_amount` (lihat
 
 ### 3.4 `GET / PATCH / DELETE /api/v1/orders/:orderId`
 - `GET` **[EXISTING]**: satu `CateringOrderRecord` lengkap dengan `services[]` dan `menu_items[]`.
-- `PATCH` **[SCHEMA ONLY]**: `updateCateringOrderSchema` (`event_label`, `source_channel`, `delivery_address`, `total_amount`, `notes`; minimal satu field, `{}` → `400 VALIDATION_ERROR`). Hanya header; jadwal dan menu diubah lewat endpoint `/services`. Response `200` = `CateringOrderRecord` terbaru.
-- `DELETE` **[PROPOSED]**: `200 { "success": true, "data": { "id": "101", "deleted": true } }`. Cascade ke `order_services` dan `order_menu_items`.
+- `PATCH` **[EXISTING]**: `updateCateringOrderSchema` (`event_label`, `source_channel`, `delivery_address`, `total_amount`, `notes`; minimal satu field, `{}` → `400 VALIDATION_ERROR`). Hanya header; jadwal dan menu diubah lewat endpoint `/services`. Response `200` = `CateringOrderRecord` terbaru.
+- `DELETE` **[EXISTING]**: `200 { "success": true, "data": { "id": "101", "deleted": true } }`. Cascade ke `order_services` dan `order_menu_items`.
 
 ### 3.5 `GET /api/v1/orders/recap`
 Query: `?from=2026-10&to=2026-12`, keduanya wajib `YYYY-MM`, `from <= to` (`recapQuerySchema`).
