@@ -12,6 +12,8 @@ vi.mock('@/api/orders', async () => {
   return {
     ...actual,
     getCateringOrder: vi.fn(),
+    updateCateringOrder: vi.fn(),
+    deleteCateringOrder: vi.fn(),
   }
 })
 
@@ -29,6 +31,7 @@ function renderOrderServicesPage(orderId = '101') {
   return render(
     <MemoryRouter initialEntries={[`/orders/${orderId}/services`]}>
       <Routes>
+        <Route element={<p>Halaman daftar pesanan</p>} path="/orders" />
         <Route element={<OrderServicesPage />} path="/orders/:orderId/services" />
       </Routes>
     </MemoryRouter>,
@@ -160,7 +163,7 @@ describe('OrderServicesPage', () => {
     renderOrderServicesPage('101')
     await screen.findByText('Nasi Uduk')
 
-    const deleteButtons = screen.getAllByRole('button', { name: 'Hapus' })
+    const deleteButtons = screen.getAllByRole('button', { name: /^Hapus$/ })
     await user.click(deleteButtons[0])
     await user.click(await screen.findByRole('button', { name: 'Ya, hapus jadwal' }))
 
@@ -234,5 +237,64 @@ describe('OrderServicesPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Perubahan jadwal makan berhasil disimpan.')).toBeInTheDocument()
     })
+  })
+
+  it('memperbarui detail pesanan melalui sheet Edit pesanan', async () => {
+    const user = userEvent.setup()
+    const detail = makeOrderDetail()
+    const updatedDetail = makeOrderDetail({
+      event_label: 'Rapat Kerja Tahunan',
+      delivery_address: 'Jl. Kenanga Baru No. 8',
+      total_amount: '3000000',
+    })
+    vi.mocked(ordersApi.getCateringOrder).mockResolvedValue(detail)
+    vi.mocked(ordersApi.updateCateringOrder).mockResolvedValue(updatedDetail)
+
+    renderOrderServicesPage('101')
+    await screen.findByRole('heading', { level: 1, name: 'Seminar Pendidikan Nasional' })
+
+    await user.click(screen.getByRole('button', { name: 'Edit pesanan' }))
+    const labelInput = await screen.findByLabelText('Label acara (tanpa nama pribadi)')
+    await user.clear(labelInput)
+    await user.type(labelInput, 'Rapat Kerja Tahunan')
+    const addressInput = screen.getByLabelText('Alamat / lokasi pengiriman *')
+    await user.clear(addressInput)
+    await user.type(addressInput, 'Jl. Kenanga Baru No. 8')
+    const totalInput = screen.getByLabelText('Total nominal (Rp, opsional)')
+    await user.clear(totalInput)
+    await user.type(totalInput, '3000000')
+    await user.click(screen.getByRole('button', { name: 'Simpan perubahan' }))
+
+    await waitFor(() => {
+      expect(ordersApi.updateCateringOrder).toHaveBeenCalledWith('101', {
+        event_label: 'Rapat Kerja Tahunan',
+        source_channel: 'whatsapp',
+        delivery_address: 'Jl. Kenanga Baru No. 8',
+        total_amount: 3_000_000,
+        notes: 'Minta sambal dipisah untuk kotak.',
+      })
+    })
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Rapat Kerja Tahunan' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Jl. Kenanga Baru No. 8')).toBeInTheDocument()
+    expect(screen.getByText('Detail pesanan berhasil diperbarui.')).toBeInTheDocument()
+  })
+
+  it('menghapus seluruh pesanan dan kembali ke /orders saat dikonfirmasi', async () => {
+    const user = userEvent.setup()
+    vi.mocked(ordersApi.getCateringOrder).mockResolvedValue(makeOrderDetail())
+    vi.mocked(ordersApi.deleteCateringOrder).mockResolvedValue({ id: '101', deleted: true })
+
+    renderOrderServicesPage('101')
+    await screen.findByRole('heading', { level: 1, name: 'Seminar Pendidikan Nasional' })
+
+    await user.click(screen.getByRole('button', { name: 'Hapus pesanan' }))
+    await user.click(await screen.findByRole('button', { name: 'Ya, hapus pesanan' }))
+
+    await waitFor(() => {
+      expect(ordersApi.deleteCateringOrder).toHaveBeenCalledWith('101')
+    })
+    expect(await screen.findByText('Halaman daftar pesanan')).toBeInTheDocument()
   })
 })

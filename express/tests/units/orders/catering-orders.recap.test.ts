@@ -121,6 +121,12 @@ function makeRecapHttpApp(
             getByIdCalls.push(orderId);
             throw new Error("getById tidak boleh menangkap /recap");
         },
+        update: async () => {
+            throw new Error("update tidak dipakai");
+        },
+        delete: async () => {
+            throw new Error("delete tidak dipakai");
+        },
     };
 
     const guard: RequestHandler = (_request, _response, next) => next();

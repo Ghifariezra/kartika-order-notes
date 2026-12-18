@@ -66,6 +66,12 @@ function makeParseChatHttpApp(
             getByIdCalls.push(orderId);
             throw new Error("getById tidak boleh menangkap /parse-chat");
         },
+        update: async () => {
+            throw new Error("update tidak dipakai");
+        },
+        delete: async () => {
+            throw new Error("delete tidak dipakai");
+        },
     };
 
     const parseChatService: ParseChatUseCase = {
