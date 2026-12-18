@@ -1,8 +1,10 @@
 import { type RequestHandler, Router } from "express";
 import type { CateringOrdersController } from "@/controllers/catering-orders.controller.js";
+import type { OrderRecapController } from "@/controllers/order-recap.controller.js";
 import type { ParseChatController } from "@/controllers/parse-chat.controller.js";
 
 export interface CateringOrdersRouterOptions {
+    orderRecapController?: OrderRecapController;
     parseChatController?: ParseChatController;
     parseChatRateLimiter?: RequestHandler;
 }
@@ -16,6 +18,9 @@ export function createCateringOrdersRouter(
     const router = Router();
     router.get("/", controller.list);
     router.post("/", controller.create);
+    if (options?.orderRecapController) {
+        router.get("/recap", options.orderRecapController.getRecap);
+    }
     if (options?.parseChatController) {
         router.post(
             "/parse-chat",
@@ -23,7 +28,6 @@ export function createCateringOrdersRouter(
             options.parseChatController.parse,
         );
     }
-    // Issue #14: pasang GET /recap DI SINI, sebelum route /:orderId.
     router.get("/:orderId", ...(requireOrderOwner ? [requireOrderOwner] : []), controller.getById);
     return router;
 }
