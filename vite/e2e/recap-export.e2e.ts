@@ -33,6 +33,25 @@ test.describe('ekspor rekap bulanan', () => {
     await expectNoHorizontalOverflow(page)
   })
 
+  test('nominal KPI besar tidak terpecah di tengah angka pada laptop 1280px', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const bigOrder = { ...reportOrders[0], id: '31', total_amount: '12700000' }
+    await mockApi(page, { authenticated: true, orders: [bigOrder] })
+    await page.goto('#/recap?month=2026-12')
+    const value = page.locator('[data-slot="stat-value"]', { hasText: '12.700.000' })
+    await expect(value).toBeVisible()
+    const numberLineCount = await value.evaluate((node) => {
+      const text = node.firstChild
+      if (!text) return 0
+      const start = (text.textContent ?? '').indexOf('12.700.000')
+      const range = document.createRange()
+      range.setStart(text, start)
+      range.setEnd(text, start + '12.700.000'.length)
+      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size
+    })
+    expect(numberLineCount, 'angka nominal harus utuh di satu baris').toBe(1)
+  })
+
   test('pratinjau laporan PDF menampilkan KPI dan tabel', async ({ page }, testInfo) => {
     await mockApi(page, { authenticated: true, orders: reportOrders })
     await page.goto('#/recap?month=2026-12')
