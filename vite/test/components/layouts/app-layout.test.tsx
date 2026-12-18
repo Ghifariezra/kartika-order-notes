@@ -70,6 +70,13 @@ describe('AppLayout', () => {
   })
 })
 
+describe('AppLayout branding', () => {
+  it('shows the Kartika brand mark in sidebar and mobile header', () => {
+    const { container } = renderLayout()
+    expect(container.querySelectorAll('[data-slot="brand-mark"]').length).toBeGreaterThanOrEqual(2)
+  })
+})
+
 describe('getNavigation', () => {
   it('hides users menu outside dev', () => {
     expect(getNavigation(false).some((item) => item.to === '/users')).toBe(false)

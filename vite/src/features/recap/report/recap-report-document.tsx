@@ -1,4 +1,4 @@
-import { UtensilsCrossed } from 'lucide-react'
+import { BrandMark } from '@/components/common/brand-mark'
 import type { RecapReport, ReportBreakdownRow } from '@/features/recap/report/report-model'
 import {
   formatDateShortId,
@@ -61,9 +61,7 @@ export function RecapReportDocument({ report }: { report: RecapReport }) {
     <article aria-label={`Laporan rekap ${report.periodLabel}`} className="recap-report">
       <header className="report-header">
         <div className="flex items-center gap-3">
-          <span className="report-logo">
-            <UtensilsCrossed aria-hidden="true" className="size-6" />
-          </span>
+          <BrandMark className="size-12" />
           <div>
             <p className="text-[20px] leading-tight font-bold">Masakan Kartika</p>
             <p className="text-[12px] text-[#5b5149]">Catering Prasmanan & Nasi Kotak</p>

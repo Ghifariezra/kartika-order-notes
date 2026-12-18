@@ -1,6 +1,7 @@
-import { CircleHelp, LogOut, UtensilsCrossed } from 'lucide-react'
+import { CircleHelp, LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { BrandMark } from '@/components/common/brand-mark'
 import { getNavigation, getPageSectionTitle, type NavItem } from '@/components/layouts/navigation'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
@@ -142,9 +143,7 @@ export function AppLayout() {
             className="flex items-center gap-3 text-sidebar-foreground no-underline"
             to="/orders"
           >
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground shadow-xs">
-              <UtensilsCrossed aria-hidden="true" className="size-5" />
-            </span>
+            <BrandMark className="size-10 rounded-xl shadow-xs" />
             <span className="min-w-0 group-data-[collapsible=icon]:hidden">
               <span className="block truncate text-[0.9375rem] font-bold">Masakan Kartika</span>
               <span className="block truncate text-xs text-muted-foreground">
@@ -213,9 +212,7 @@ export function AppLayout() {
               className="flex min-w-0 items-center gap-2.5 text-foreground no-underline md:hidden"
               to="/orders"
             >
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
-                <UtensilsCrossed aria-hidden="true" className="size-4" />
-              </span>
+              <BrandMark className="size-9" />
               <span className="min-w-0 leading-tight">
                 <span className="block truncate text-sm font-bold">Masakan Kartika</span>
                 <span className="block truncate text-xs text-muted-foreground">{currentTitle}</span>

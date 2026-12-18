@@ -298,16 +298,6 @@
     border-bottom: 3px solid var(--primary);
   }
 
-  .report-logo {
-    display: grid;
-    place-items: center;
-    width: 48px;
-    height: 48px;
-    border-radius: 14px;
-    background: var(--primary);
-    color: var(--primary-foreground);
-  }
-
   .report-kpis {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

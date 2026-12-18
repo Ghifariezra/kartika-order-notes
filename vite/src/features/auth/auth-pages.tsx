@@ -1,6 +1,7 @@
-import { BarChart3, CalendarClock, MessageSquareText, UtensilsCrossed } from 'lucide-react'
+import { BarChart3, CalendarClock, MessageSquareText } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { BrandMark } from '@/components/common/brand-mark'
 import { PasswordInput } from '@/components/common/password-input'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -41,9 +42,7 @@ function AuthFrame({
     <main className="grid min-h-dvh bg-background lg:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]">
       <section className="hidden flex-col justify-between bg-primary p-10 text-primary-foreground lg:flex xl:p-14">
         <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-xl bg-primary-foreground text-primary">
-            <UtensilsCrossed aria-hidden="true" className="size-5" />
-          </span>
+          <BrandMark className="size-11 rounded-xl" variant="light" />
           <div>
             <p className="text-sm font-semibold">Masakan Kartika</p>
             <p className="text-xs opacity-75">Kartika Order Notes</p>
@@ -87,9 +86,7 @@ function AuthFrame({
         <div className="w-full max-w-md space-y-6">
           <div className="-mx-4 -mt-8 bg-primary px-5 pt-8 pb-10 text-primary-foreground sm:mx-0 sm:mt-0 sm:rounded-3xl sm:px-6 lg:hidden">
             <div className="flex items-center gap-3">
-              <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary-foreground text-primary shadow-sm">
-                <UtensilsCrossed aria-hidden="true" className="size-6" />
-              </span>
+              <BrandMark className="size-12 rounded-2xl shadow-sm" variant="light" />
               <div>
                 <p className="text-lg leading-tight font-bold">Masakan Kartika</p>
                 <p className="text-sm opacity-85">Catatan Pesanan Catering</p>
