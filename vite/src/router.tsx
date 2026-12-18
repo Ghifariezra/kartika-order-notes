@@ -27,7 +27,7 @@ function NotFoundPage() {
         <p className="text-xs font-semibold uppercase text-primary tabular-nums">404</p>
         <h1 className="text-balance text-2xl font-semibold">Halaman tidak ditemukan</h1>
         <p className="text-pretty text-sm text-muted-foreground">
-          Alamat yang dibuka tidak tersedia di workspace Masakan Kartika.
+          Alamat yang dibuka tidak tersedia di aplikasi Masakan Kartika.
         </p>
         <div className="pt-2">
           <Button className="h-11" nativeButton={false} render={<Link to="/" />} size="lg">

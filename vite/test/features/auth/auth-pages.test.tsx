@@ -46,6 +46,21 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('SignInPage', () => {
+  it('toggles password visibility', async () => {
+    renderSignIn()
+    const input = screen.getByLabelText('Kata sandi')
+    expect(input).toHaveAttribute('type', 'password')
+    await userEvent.click(screen.getByRole('button', { name: 'Tampilkan sandi' }))
+    expect(input).toHaveAttribute('type', 'text')
+    await userEvent.click(screen.getByRole('button', { name: 'Sembunyikan sandi' }))
+    expect(input).toHaveAttribute('type', 'password')
+  })
+
+  it('shows plain-language heading', () => {
+    renderSignIn()
+    expect(screen.getByRole('heading', { name: 'Masuk ke aplikasi' })).toBeInTheDocument()
+  })
+
   it('submit memanggil signIn dengan email ter-trim lalu pindah ke /orders', async () => {
     const signIn = vi.fn().mockResolvedValue(undefined)
     useAuthStore.setState({ signIn })
