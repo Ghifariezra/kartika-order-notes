@@ -107,3 +107,12 @@ describe('sortServicesChronologically', () => {
     expect(input).toEqual(snapshot)
   })
 })
+
+describe('label helpers', () => {
+  it('labels source channels including missing', async () => {
+    const { getSourceChannelLabel, getMealPeriodLabel } = await import('@/lib/formatters')
+    expect(getSourceChannelLabel(null)).toBe('Tidak disebutkan')
+    expect(getSourceChannelLabel('tiktok')).toBe('TikTok')
+    expect(getMealPeriodLabel('malam')).toBe('Malam')
+  })
+})

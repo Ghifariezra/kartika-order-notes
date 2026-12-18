@@ -107,3 +107,11 @@ export function sortServicesChronologically<
     return a.id.localeCompare(b.id, undefined, { numeric: true })
   })
 }
+
+export function getMealPeriodLabel(period: MealPeriod): string {
+  return MEAL_PERIOD_LABELS[period]
+}
+
+export function getSourceChannelLabel(channel: SourceChannel | null | undefined): string {
+  return channel ? SOURCE_CHANNEL_LABELS[channel] : 'Tidak disebutkan'
+}
