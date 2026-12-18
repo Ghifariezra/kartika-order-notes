@@ -138,6 +138,25 @@ describe('buildRecapCsv', () => {
     expect(records[1][11]).toBe(address)
   })
 
+  it('neutralises spreadsheet formulas in text cells', () => {
+    const csv = buildRecapCsv(
+      makeReport([
+        makeRow({
+          eventLabel: '=1+1',
+          deliveryAddress: '+HYPERLINK("https://evil.example")',
+          menu: '@SUM(A1)',
+          packageName: '-2+3',
+        }),
+      ]),
+    )
+    const row = parseCsv(csv.slice(1))[1]
+    expect(row[10]).toBe("'=1+1")
+    expect(row[11]).toBe('\'+HYPERLINK("https://evil.example")')
+    expect(row[9]).toBe("'@SUM(A1)")
+    expect(row[5]).toBe("'-2+3")
+    expect(row[6]).toBe('50')
+  })
+
   it('null amounts become empty cells', () => {
     const csv = buildRecapCsv(
       makeReport([

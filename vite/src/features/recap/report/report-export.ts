@@ -68,9 +68,13 @@ function serviceRowValues(row: ReportServiceRow): CellValue[] {
   ]
 }
 
+// Teks yang diawali karakter ini dibaca Excel/Sheets sebagai rumus (CSV/formula injection).
+const FORMULA_PREFIX = /^[=+\-@\t\r]/
+
 function escapeCsv(value: CellValue): string {
   if (value === null) return ''
-  const text = String(value)
+  const raw = String(value)
+  const text = typeof value === 'string' && FORMULA_PREFIX.test(raw) ? `'${raw}` : raw
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
 }
 
