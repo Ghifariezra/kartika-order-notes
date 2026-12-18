@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test'
 import type { CateringOrder } from '../../src/api/orders'
 import type { ParseChatResult } from '../../src/api/parse-chat'
+import { buildMonthlyRecapFromOrders } from '../../src/lib/recap-calculator'
 
 export const API_URL = 'http://127.0.0.1:4010'
 
@@ -76,6 +77,8 @@ interface MockApiOptions {
   parseChatHandler?: (body: unknown) => { status: number; body: unknown }
   /** ID pesanan hasil mock POST /orders. */
   createdOrderId?: string
+  /** Default true: tandai tutorial onboarding sudah selesai agar overlay tidak menutupi tes lama. */
+  onboardingDone?: boolean
 }
 
 function filterOrders(
@@ -123,6 +126,12 @@ function filterOrders(
 export async function mockApi(page: Page, options: MockApiOptions = {}) {
   let authenticated = options.authenticated ?? false
   const orders = options.orders ?? []
+
+  if (options.onboardingDone ?? true) {
+    await page.addInitScript((userId) => {
+      window.localStorage.setItem(`kartika:onboarding:v1:${userId}`, 'completed')
+    }, testUser.id)
+  }
 
   await page.route(`${API_URL}/**`, async (route: Route) => {
     const request = route.request()
@@ -176,6 +185,12 @@ export async function mockApi(page: Page, options: MockApiOptions = {}) {
           200,
           ok({ items, pagination: { page: pageNum, limit, total, total_pages: totalPages } }),
         )
+      }
+
+      case 'GET /orders/recap': {
+        const from = searchParams.get('from') ?? ''
+        const to = searchParams.get('to') ?? from
+        return json(200, ok(buildMonthlyRecapFromOrders(orders, from, to).recap))
       }
 
       case 'POST /orders/parse-chat': {
@@ -246,12 +261,53 @@ export async function mockApi(page: Page, options: MockApiOptions = {}) {
 
       default: {
         const orderMatch = /^\/orders\/([^/]+)$/.exec(pathname)
-        if (request.method() === 'GET' && orderMatch) {
+        if (orderMatch) {
           const orderId = decodeURIComponent(orderMatch[1])
-          const found = orders.find((item) => item.id === orderId)
-          return found
-            ? json(200, ok(found))
-            : json(404, fail('ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.'))
+          const foundIdx = orders.findIndex((item) => item.id === orderId)
+          if (request.method() === 'GET') {
+            return foundIdx >= 0
+              ? json(200, ok(orders[foundIdx]))
+              : json(404, fail('ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.'))
+          }
+          if (request.method() === 'PATCH') {
+            if (foundIdx < 0) {
+              return json(404, fail('ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.'))
+            }
+            const body = (request.postDataJSON() ?? {}) as Record<string, unknown>
+            const current = orders[foundIdx]
+            const updated: CateringOrder = {
+              ...current,
+              ...(body.event_label !== undefined
+                ? { event_label: (body.event_label as string | null) ?? null }
+                : {}),
+              ...(body.source_channel !== undefined
+                ? {
+                    source_channel:
+                      (body.source_channel as CateringOrder['source_channel']) ?? null,
+                  }
+                : {}),
+              ...(typeof body.delivery_address === 'string'
+                ? { delivery_address: body.delivery_address }
+                : {}),
+              ...(body.total_amount !== undefined
+                ? {
+                    total_amount:
+                      typeof body.total_amount === 'number' ? String(body.total_amount) : null,
+                  }
+                : {}),
+              ...(body.notes !== undefined ? { notes: (body.notes as string | null) ?? null } : {}),
+              updated_at: '2026-12-18T03:00:00.000Z',
+            }
+            orders[foundIdx] = updated
+            return json(200, ok(updated))
+          }
+          if (request.method() === 'DELETE') {
+            if (foundIdx < 0) {
+              return json(404, fail('ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.'))
+            }
+            orders.splice(foundIdx, 1)
+            return json(200, ok({ id: orderId, deleted: true }))
+          }
         }
         return json(404, fail('NOT_FOUND', `Mock belum ada untuk ${request.method()} ${pathname}`))
       }

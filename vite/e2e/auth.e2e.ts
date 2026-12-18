@@ -8,7 +8,7 @@ test.describe('autentikasi', () => {
     await page.goto('./#/orders')
 
     await expect(page).toHaveURL(/#\/auth\/sign-in/)
-    await expect(page.getByRole('heading', { name: 'Masuk ke workspace' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Masuk ke aplikasi' })).toBeVisible()
   })
 
   test('login berhasil -> masuk ke /orders', async ({ page }) => {

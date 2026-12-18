@@ -3,6 +3,7 @@ import { type CateringOrder, listCateringOrders } from '@/api/orders'
 import {
   buildMonthlyRecapFromOrders,
   getAvailableOrderMonths,
+  groupOrdersByEarliestMonth,
   type MonthlyRecapOrderBreakdown,
   type MonthlyRecapResponse,
 } from '@/lib/recap-calculator'
@@ -31,6 +32,7 @@ export interface MonthlyRecapQuery {
 export interface MonthlyRecapResult {
   recap: MonthlyRecapResponse
   breakdownByMonth: Record<string, MonthlyRecapOrderBreakdown>
+  ordersByMonth: Record<string, CateringOrder[]>
   availableMonths: string[]
   truncated: boolean
   maxAggregatedOrders: number
@@ -73,6 +75,7 @@ export async function getMonthlyRecap(query: MonthlyRecapQuery): Promise<Monthly
   return {
     recap,
     breakdownByMonth,
+    ordersByMonth: groupOrdersByEarliestMonth(orders, query.from, query.to),
     availableMonths: getAvailableOrderMonths(orders),
     truncated,
     maxAggregatedOrders: RECAP_MAX_AGGREGATED_ORDERS,

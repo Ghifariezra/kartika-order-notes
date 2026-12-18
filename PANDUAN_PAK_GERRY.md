@@ -8,7 +8,10 @@ Panduan singkat dan praktis ini dibuat untuk **Pak Gerry** dan tim dapur **Masak
 
 - **Catat Chat (`/orders/new`)** → Menempel teks chat WhatsApp/TikTok untuk dibaca otomatis menjadi formulir pesanan, lalu diperiksa dan disimpan.
 - **Daftar Pesanan (`/orders`)** → Melihat seluruh pesanan yang sudah tersimpan, diurutkan otomatis per tanggal dan jadwal makan (**Pagi → Siang → Malam**), lengkap dengan kolom pencarian.
-- **Rekap Bulanan (`/recap`)** → Melihat jumlah pesanan, total porsi, dan total nominal per bulan secara otomatis.
+- **Rekap Bulanan (`/recap`)** → Melihat jumlah pesanan, total porsi, dan total nominal per bulan secara otomatis, lalu mengunduh laporannya (PDF, CSV, atau Excel).
+- **Panduan (`/guide`)** → Panduan singkat langsung di dalam aplikasi, dipisah per tab (Ringkasan, Catat Chat, Pesanan & Jadwal, Rekap & Laporan, Privasi & FAQ). Tombol **?** di setiap halaman langsung membuka bagian panduan yang sesuai.
+
+> Di HP, menu utama ada di bilah bawah layar: **Pesanan · Catat · Rekap · Panduan**.
 
 ---
 
@@ -18,6 +21,7 @@ Panduan singkat dan praktis ini dibuat untuk **Pak Gerry** dan tim dapur **Masak
 2. Jika belum punya akun, pilih **Daftar** lalu isi nama lengkap, email, dan kata sandi (minimal 12 karakter).
 3. Jika sudah punya akun, masuk menggunakan email dan kata sandi.
 4. Sesi login berlaku 7 hari selama tidak menekan **Keluar dari akun**.
+5. Saat pertama kali masuk, aplikasi menampilkan **tutorial singkat 5 langkah** yang menyorot menu utama. Gunakan **Lanjut**, **Sebelumnya**, **Selesai**, atau **Lewati**. Tutorial bisa diputar ulang kapan saja lewat tombol **Ulangi Tutorial** di halaman **Panduan** (atau di bagian bawah menu samping pada laptop).
 
 ---
 
@@ -70,6 +74,14 @@ Jika muncul pemberitahuan **"Layanan AI sedang tidak tersedia"** atau **"Kuota l
    - **Grafik porsi per jadwal makan** (`Pagi`, `Siang`, `Malam`) serta ringkasan **Jenis Penyajian** (`Prasmanan`, `Nasi Kotak`, `Lainnya`, atau `Tidak disebutkan`).
    - **Daftar pesanan** yang masuk pada bulan tersebut.
 4. Bulan yang belum memiliki pesanan tetap ditampilkan normal bernilai `0` (bukan error).
+
+### Mengunduh Laporan Bulanan
+
+1. Di halaman **Rekap Bulanan**, pilih bulan yang diinginkan, lalu lihat kotak **Unduh Laporan**.
+2. **PDF (disarankan untuk dibagikan/dicetak):** tekan **Lihat & Unduh PDF** untuk membuka pratinjau laporan berkop Masakan Kartika (ringkasan, porsi per jadwal makan, jenis penyajian, kanal, dan tabel pesanan). Tekan **Unduh / Cetak PDF**, lalu pada jendela cetak pilih tujuan **Simpan sebagai PDF**.
+   - Di iPhone, tekan ikon bagikan pada pratinjau cetak lalu simpan ke **File**.
+3. **CSV** atau **Excel (.xlsx):** untuk mengolah data di spreadsheet (satu baris per jadwal makan, lengkap dengan menu, porsi, dan nominal).
+4. Jika bulan tersebut belum ada pesanan, tombol CSV/Excel dinonaktifkan, tetapi laporan PDF bernilai 0 tetap bisa dibuat.
 
 ---
 

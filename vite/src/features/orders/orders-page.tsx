@@ -17,6 +17,7 @@ import {
   type PaginatedResult,
   type SourceChannel,
 } from '@/api/orders'
+import { PageHeader } from '@/components/common/page-header'
 import { MealPeriodBadge, SourceChannelBadge } from '@/components/orders/order-badges'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -164,132 +165,123 @@ export function OrdersPage() {
 
   return (
     <section className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase text-primary">Operasional Harian</p>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-balance text-2xl font-semibold sm:text-3xl">Daftar Pesanan</h1>
-            <Badge className="tabular-nums" variant="outline">
-              {result?.pagination.total ?? 0} pesanan
-            </Badge>
+      <PageHeader
+        actions={
+          <Button
+            className="h-12 w-full gap-2 px-5 text-base sm:w-auto"
+            nativeButton={false}
+            render={<Link to="/orders/new" />}
+            size="lg"
+          >
+            <MessageSquarePlus aria-hidden="true" className="size-5" />
+            <span>Catat dari Chat</span>
+          </Button>
+        }
+        description="Urut tanggal dan jadwal makan (Pagi → Siang → Malam) agar menu dapur tidak tertukar."
+        eyebrow={`Operasional Harian · ${(result?.pagination.total ?? 0).toLocaleString('id-ID')} pesanan`}
+        helpTab="pesanan"
+        title="Daftar Pesanan"
+      />
+
+      <div className="rounded-2xl border bg-card p-3 shadow-xs sm:p-4">
+        <form className="space-y-3" onSubmit={applyFilters}>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                aria-label="Cari pesanan"
+                className="h-12 bg-background pl-11 text-base"
+                maxLength={100}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Cari acara, menu, atau alamat..."
+                value={searchInput}
+              />
+            </div>
+            <div className="flex gap-2">
+              <Button
+                aria-expanded={showFilters}
+                className="h-12 flex-1 gap-2 px-4 sm:flex-none"
+                onClick={() => setShowFilters((value) => !value)}
+                size="lg"
+                type="button"
+                variant="outline"
+              >
+                <Filter aria-hidden="true" />
+                <span>Filter</span>
+                {activeFilterCount > 0 ? (
+                  <Badge className="ml-0.5 tabular-nums" variant="secondary">
+                    {activeFilterCount}
+                  </Badge>
+                ) : null}
+              </Button>
+              <Button className="h-12 flex-1 px-5 text-base sm:flex-none" size="lg" type="submit">
+                Cari
+              </Button>
+            </div>
           </div>
-          <p className="text-pretty text-sm text-muted-foreground">
-            Urut tanggal dan jadwal makan (Pagi, Siang, Malam) agar menu dapur tidak tertukar.
-          </p>
-        </div>
 
-        <Button
-          className="h-11 w-full sm:w-auto"
-          nativeButton={false}
-          render={<Link to="/orders/new" />}
-          size="lg"
-        >
-          <MessageSquarePlus aria-hidden="true" />
-          <span>Catat dari Chat</span>
-        </Button>
-      </div>
+          {showFilters ? (
+            <div className="grid gap-3 border-t pt-3 sm:grid-cols-3">
+              <div className="grid gap-1.5">
+                <Label htmlFor="filter-channel">Kanal pesanan</Label>
+                <NativeSelect
+                  className="h-11 w-full"
+                  id="filter-channel"
+                  onChange={(event) => setChannelInput(event.target.value as SourceChannel | '')}
+                  value={channelInput}
+                >
+                  <NativeSelectOption value="">Semua kanal</NativeSelectOption>
+                  <NativeSelectOption value="whatsapp">WhatsApp</NativeSelectOption>
+                  <NativeSelectOption value="tiktok">TikTok</NativeSelectOption>
+                  <NativeSelectOption value="langsung">Langsung</NativeSelectOption>
+                  <NativeSelectOption value="lainnya">Lainnya</NativeSelectOption>
+                </NativeSelect>
+              </div>
 
-      <Card className="py-0">
-        <CardContent className="space-y-3 p-4">
-          <form className="space-y-3" onSubmit={applyFilters}>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <div className="relative min-w-0 flex-1">
-                <Search
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                />
+              <div className="grid gap-1.5">
+                <Label htmlFor="filter-date-from">Dari tanggal</Label>
                 <Input
-                  aria-label="Cari pesanan"
-                  className="h-11 bg-background pl-9"
-                  maxLength={100}
-                  onChange={(event) => setSearchInput(event.target.value)}
-                  placeholder="Cari acara, menu, atau alamat..."
-                  value={searchInput}
+                  className="h-11 bg-background tabular-nums"
+                  id="filter-date-from"
+                  onChange={(event) => setDateFromInput(event.target.value)}
+                  type="date"
+                  value={dateFromInput}
                 />
               </div>
-              <div className="flex gap-2">
-                <Button
-                  aria-expanded={showFilters}
-                  className="h-11 flex-1 sm:flex-none"
-                  onClick={() => setShowFilters((value) => !value)}
-                  size="lg"
-                  type="button"
-                  variant="outline"
-                >
-                  <Filter aria-hidden="true" />
-                  <span>Filter</span>
-                  {activeFilterCount > 0 ? (
-                    <Badge className="ml-0.5 tabular-nums" variant="secondary">
-                      {activeFilterCount}
-                    </Badge>
-                  ) : null}
-                </Button>
-                <Button className="h-11 flex-1 sm:flex-none" size="lg" type="submit">
-                  Cari
+
+              <div className="grid gap-1.5">
+                <Label htmlFor="filter-date-to">Sampai tanggal</Label>
+                <Input
+                  className="h-11 bg-background tabular-nums"
+                  id="filter-date-to"
+                  onChange={(event) => setDateToInput(event.target.value)}
+                  type="date"
+                  value={dateToInput}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-3">
+                {filterError ? (
+                  <p className="text-xs text-destructive" role="alert">
+                    {filterError}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Filter tanggal memeriksa tanggal jadwal makan.
+                  </p>
+                )}
+                <Button className="h-11" onClick={resetFilters} type="button" variant="ghost">
+                  <RotateCcw aria-hidden="true" />
+                  <span>Reset filter</span>
                 </Button>
               </div>
             </div>
-
-            {showFilters ? (
-              <div className="grid gap-3 border-t pt-3 sm:grid-cols-3">
-                <div className="grid gap-1.5">
-                  <Label htmlFor="filter-channel">Kanal pesanan</Label>
-                  <NativeSelect
-                    className="w-full"
-                    id="filter-channel"
-                    onChange={(event) => setChannelInput(event.target.value as SourceChannel | '')}
-                    value={channelInput}
-                  >
-                    <NativeSelectOption value="">Semua kanal</NativeSelectOption>
-                    <NativeSelectOption value="whatsapp">WhatsApp</NativeSelectOption>
-                    <NativeSelectOption value="tiktok">TikTok</NativeSelectOption>
-                    <NativeSelectOption value="langsung">Langsung</NativeSelectOption>
-                    <NativeSelectOption value="lainnya">Lainnya</NativeSelectOption>
-                  </NativeSelect>
-                </div>
-
-                <div className="grid gap-1.5">
-                  <Label htmlFor="filter-date-from">Dari tanggal</Label>
-                  <Input
-                    className="h-10 bg-background tabular-nums"
-                    id="filter-date-from"
-                    onChange={(event) => setDateFromInput(event.target.value)}
-                    type="date"
-                    value={dateFromInput}
-                  />
-                </div>
-
-                <div className="grid gap-1.5">
-                  <Label htmlFor="filter-date-to">Sampai tanggal</Label>
-                  <Input
-                    className="h-10 bg-background tabular-nums"
-                    id="filter-date-to"
-                    onChange={(event) => setDateToInput(event.target.value)}
-                    type="date"
-                    value={dateToInput}
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-3">
-                  {filterError ? (
-                    <p className="text-xs text-destructive" role="alert">
-                      {filterError}
-                    </p>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">
-                      Filter tanggal memeriksa tanggal jadwal makan.
-                    </p>
-                  )}
-                  <Button onClick={resetFilters} size="sm" type="button" variant="ghost">
-                    <RotateCcw aria-hidden="true" />
-                    <span>Reset filter</span>
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-          </form>
-        </CardContent>
-      </Card>
+          ) : null}
+        </form>
+      </div>
 
       {error ? (
         <Alert variant="destructive">
@@ -342,12 +334,16 @@ export function OrdersPage() {
             value={viewMode}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <TabsList className="grid w-full grid-cols-2 sm:w-auto">
-                <TabsTrigger value="schedule">Jadwal Dapur</TabsTrigger>
-                <TabsTrigger value="orders">Per Pesanan</TabsTrigger>
+              <TabsList className="grid h-auto! w-full grid-cols-2 p-1 sm:w-auto">
+                <TabsTrigger className="h-10 px-4 text-sm" value="schedule">
+                  Jadwal Dapur
+                </TabsTrigger>
+                <TabsTrigger className="h-10 px-4 text-sm" value="orders">
+                  Per Pesanan
+                </TabsTrigger>
               </TabsList>
               {hasAnyFilter ? (
-                <Button onClick={resetFilters} size="sm" type="button" variant="ghost">
+                <Button className="h-11" onClick={resetFilters} type="button" variant="ghost">
                   <RotateCcw aria-hidden="true" />
                   <span>Reset pencarian</span>
                 </Button>
@@ -379,9 +375,9 @@ export function OrdersPage() {
               ) : (
                 groupedSchedules.map(([serviceDate, entries]) => (
                   <section className="space-y-2.5" key={serviceDate}>
-                    <div className="flex items-center justify-between gap-2 px-1">
-                      <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                        <Calendar aria-hidden="true" className="size-4 text-primary" />
+                    <div className="sticky top-14 z-10 -mx-4 flex items-center justify-between gap-2 bg-background/95 px-5 py-2 backdrop-blur md:top-16 md:mx-0 md:rounded-xl md:px-3">
+                      <div className="flex items-center gap-2 text-base font-semibold text-foreground">
+                        <Calendar aria-hidden="true" className="size-5 text-primary" />
                         <h2 className="tabular-nums">{formatDateLongId(serviceDate)}</h2>
                       </div>
                       <Badge className="tabular-nums" variant="secondary">
@@ -393,7 +389,7 @@ export function OrdersPage() {
                       {entries.map(({ order, service }) => (
                         <Card
                           className={cn(
-                            'py-0 transition-shadow hover:shadow-md',
+                            'rounded-2xl py-0 transition-shadow hover:shadow-md',
                             getMealPeriodAccentClass(service.meal_period),
                           )}
                           key={service.id}
@@ -409,14 +405,19 @@ export function OrdersPage() {
                                   </Badge>
                                 ) : null}
                               </div>
-                              <Badge className="tabular-nums font-semibold" variant="secondary">
-                                {service.portion_count.toLocaleString('id-ID')} porsi
-                              </Badge>
+                              <span className="rounded-xl bg-primary/10 px-3 py-1 text-right">
+                                <span className="block text-lg leading-tight font-bold text-primary tabular-nums">
+                                  {service.portion_count.toLocaleString('id-ID')}
+                                </span>
+                                <span className="block text-[11px] font-medium text-primary/80">
+                                  porsi
+                                </span>
+                              </span>
                             </div>
 
                             <div className="space-y-1">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <h3 className="text-base font-semibold">
+                                <h3 className="min-w-0 text-base font-semibold break-words">
                                   {order.event_label || `Pesanan #${order.id}`}
                                 </h3>
                                 <span className="text-xs font-medium text-muted-foreground">
@@ -429,7 +430,9 @@ export function OrdersPage() {
                                   aria-hidden="true"
                                   className="mt-0.5 size-4 shrink-0 text-muted-foreground/80"
                                 />
-                                <span className="text-pretty">{order.delivery_address}</span>
+                                <span className="min-w-0 text-pretty break-words">
+                                  {order.delivery_address}
+                                </span>
                               </p>
                             </div>
 
@@ -456,11 +459,11 @@ export function OrdersPage() {
                             <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
                               <SourceChannelBadge channel={order.source_channel} />
                               <Button
+                                className="h-11 w-full px-4 sm:w-auto"
                                 nativeButton={false}
                                 render={
                                   <Link to={`/orders/${encodeURIComponent(order.id)}/services`} />
                                 }
-                                size="sm"
                                 variant="outline"
                               >
                                 Kelola jadwal
@@ -490,7 +493,7 @@ export function OrdersPage() {
                           <p className="text-xs font-medium text-muted-foreground tabular-nums">
                             ORDER #{order.id} · Dibuat {formatDateShortId(order.created_at)}
                           </p>
-                          <h2 className="truncate text-lg font-semibold">
+                          <h2 className="text-lg font-semibold break-words">
                             {order.event_label || 'Pesanan tanpa label acara'}
                           </h2>
                           <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
@@ -510,7 +513,7 @@ export function OrdersPage() {
                           </span>
                         </div>
                         <Button
-                          className="h-10 w-full sm:w-auto"
+                          className="h-11 w-full px-4 sm:w-auto"
                           nativeButton={false}
                           render={<Link to={`/orders/${encodeURIComponent(order.id)}/services`} />}
                           variant="outline"
@@ -533,8 +536,8 @@ export function OrdersPage() {
               <PaginationItem>
                 <Button
                   disabled={page <= 1}
+                  className="h-11 px-4"
                   onClick={() => setPage((value) => Math.max(1, value - 1))}
-                  size="sm"
                   type="button"
                   variant="outline"
                 >
@@ -544,8 +547,8 @@ export function OrdersPage() {
               <PaginationItem>
                 <Button
                   disabled={page >= result.pagination.total_pages}
+                  className="h-11 px-4"
                   onClick={() => setPage((value) => value + 1)}
-                  size="sm"
                   type="button"
                   variant="outline"
                 >

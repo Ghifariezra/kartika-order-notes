@@ -111,6 +111,12 @@ describe("POST /api/v1/orders (HTTP)", () => {
             getById: async () => {
                 throw new Error("getById tidak dipakai di test ini");
             },
+            update: async () => {
+                throw new Error("update tidak dipakai di test ini");
+            },
+            delete: async () => {
+                throw new Error("delete tidak dipakai di test ini");
+            },
         };
         const authService = {
             authenticate: async () => {

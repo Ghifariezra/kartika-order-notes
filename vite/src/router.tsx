@@ -4,10 +4,12 @@ import { AppLayout } from '@/components/layouts/app-layout'
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/features/auth/auth.store'
 import { SignInPage, SignUpPage } from '@/features/auth/auth-pages'
+import { GuidePage } from '@/features/guide/guide-page'
 import { OrderCreatePage } from '@/features/orders/order-create-page'
 import { OrderServicesPage } from '@/features/orders/order-services-page'
 import { OrdersPage } from '@/features/orders/orders-page'
 import { RecapPage } from '@/features/recap/recap-page'
+import { RecapReportPage } from '@/features/recap/report/recap-report-page'
 import { UserCreatePage } from '@/features/users/user-create-page'
 import { UserDetailPage } from '@/features/users/user-detail-page'
 import { UsersPage } from '@/features/users/users-page'
@@ -25,7 +27,7 @@ function NotFoundPage() {
         <p className="text-xs font-semibold uppercase text-primary tabular-nums">404</p>
         <h1 className="text-balance text-2xl font-semibold">Halaman tidak ditemukan</h1>
         <p className="text-pretty text-sm text-muted-foreground">
-          Alamat yang dibuka tidak tersedia di workspace Masakan Kartika.
+          Alamat yang dibuka tidak tersedia di aplikasi Masakan Kartika.
         </p>
         <div className="pt-2">
           <Button className="h-11" nativeButton={false} render={<Link to="/" />} size="lg">
@@ -56,11 +58,13 @@ export const router = createHashRouter([
           { path: '/orders/new', element: <OrderCreatePage /> },
           { path: '/orders/:orderId/services', element: <OrderServicesPage /> },
           { path: '/recap', element: <RecapPage /> },
+          { path: '/guide', element: <GuidePage /> },
           { path: '/users', element: <UsersPage /> },
           { path: '/users/new', element: <UserCreatePage /> },
           { path: '/users/:userId', element: <UserDetailPage /> },
         ],
       },
+      { path: '/recap/report', element: <RecapReportPage /> },
     ],
   },
   { path: '*', element: <NotFoundPage /> },

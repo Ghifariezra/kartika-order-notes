@@ -327,3 +327,57 @@ describe('parseRupiahBigInt & helper bulan', () => {
     expect(getAvailableOrderMonths(orders)).toEqual(['2026-12', '2026-10'])
   })
 })
+
+describe('groupOrdersByEarliestMonth', () => {
+  it('groups by earliest service month within range and skips orders without services', async () => {
+    const { groupOrdersByEarliestMonth } = await import('@/lib/recap-calculator')
+    const crossMonth = makeOrder({
+      id: '2',
+      services: [
+        { ...baseService('2a'), service_date: '2026-12-02' },
+        { ...baseService('2b'), service_date: '2026-11-30' },
+      ],
+    })
+    const december = makeOrder({
+      id: '10',
+      services: [{ ...baseService('10a'), service_date: '2026-12-01' }],
+    })
+    const decemberEarlierId = makeOrder({
+      id: '3',
+      services: [{ ...baseService('3a'), service_date: '2026-12-01' }],
+    })
+    const outside = makeOrder({
+      id: '4',
+      services: [{ ...baseService('4a'), service_date: '2027-01-05' }],
+    })
+    const empty = makeOrder({ id: '5', services: [] })
+
+    const grouped = groupOrdersByEarliestMonth(
+      [crossMonth, december, decemberEarlierId, outside, empty],
+      '2026-11',
+      '2026-12',
+    )
+    expect(Object.keys(grouped).sort()).toEqual(['2026-11', '2026-12'])
+    expect(grouped['2026-11'].map((order) => order.id)).toEqual(['2'])
+    expect(grouped['2026-12'].map((order) => order.id)).toEqual(['3', '10'])
+  })
+})
+
+function baseService(id: string): CateringOrder['services'][number] {
+  return {
+    id,
+    order_id: '1',
+    service_date: '2026-12-01',
+    meal_period: 'pagi',
+    ready_time: null,
+    portion_count: 10,
+    serving_style: null,
+    package_name: null,
+    unit_price: null,
+    service_amount: null,
+    notes: null,
+    created_at: '2026-12-01T00:00:00.000Z',
+    updated_at: '2026-12-01T00:00:00.000Z',
+    menu_items: [],
+  }
+}

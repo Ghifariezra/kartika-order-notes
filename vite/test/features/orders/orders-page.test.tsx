@@ -110,6 +110,26 @@ beforeEach(() => {
 })
 
 describe('OrdersPage', () => {
+  it('shows contextual guide link', async () => {
+    vi.mocked(ordersApi.listCateringOrders).mockResolvedValue(makePaginated([makeOrder()]))
+    renderOrdersPage()
+    await screen.findByText('Nasi Uduk')
+    expect(screen.getAllByRole('link', { name: 'Panduan halaman ini' })[0]).toHaveAttribute(
+      'href',
+      '/guide?tab=pesanan',
+    )
+  })
+
+  it('groups schedule by date heading', async () => {
+    vi.mocked(ordersApi.listCateringOrders).mockResolvedValue(makePaginated([makeOrder()]))
+    renderOrdersPage()
+    await screen.findByText('Nasi Uduk')
+    const dateHeadings = screen.getAllByRole('heading', { level: 2 })
+    expect(dateHeadings).toHaveLength(1)
+    expect(dateHeadings[0]).toHaveTextContent('20 Desember 2026')
+    expect(screen.getByText('2 jadwal')).toBeInTheDocument()
+  })
+
   it('mengurutkan jadwal berdasarkan tanggal menaik dan urutan pagi < siang < malam', async () => {
     const orderHariKedua = makeOrder({
       id: '102',
