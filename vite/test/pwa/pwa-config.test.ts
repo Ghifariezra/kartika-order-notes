@@ -22,6 +22,10 @@ describe('createPwaOptions', () => {
     expect(manifest.short_name).toBe('Kartika')
     expect(manifest.lang).toBe('id')
     expect(manifest.display).toBe('standalone')
+    expect(
+      manifest.orientation,
+      'jangan kunci orientasi: tabel rekap perlu layar mendatar',
+    ).toBeUndefined()
     expect(manifest.theme_color).toBe('#9A3412')
     expect(manifest.background_color).toBe('#FAF8F5')
     expect(manifest.scope).toBe('/kartika-order-notes/')

@@ -4,6 +4,10 @@ import type { VitePWAOptions } from 'vite-plugin-pwa'
  * PWA ringan: hanya tampilan aplikasi yang disimpan di perangkat.
  * Data API tidak pernah di-cache (tanpa runtimeCaching) dan versi baru
  * hanya dipakai setelah pengguna menekan "Muat ulang".
+ *
+ * Mencabut PWA: JANGAN langsung menghapus plugin ini, karena perangkat yang
+ * sudah memasang akan terus memakai tampilan lama dari cache. Deploy dulu
+ * dengan `selfDestroying: true` dan biarkan beberapa minggu, baru hapus plugin.
  */
 export function createPwaOptions(base: string): Partial<VitePWAOptions> {
   return {
@@ -23,7 +27,6 @@ export function createPwaOptions(base: string): Partial<VitePWAOptions> {
       description: 'Pencatatan pesanan katering terpusat dan rekap bulanan untuk Masakan Kartika',
       lang: 'id',
       display: 'standalone',
-      orientation: 'portrait',
       theme_color: '#9A3412',
       background_color: '#FAF8F5',
       scope: base,
