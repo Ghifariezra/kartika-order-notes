@@ -157,7 +157,7 @@ export function OrderServicesPage() {
             <h1 className="text-balance text-2xl font-semibold sm:text-3xl">
               {order?.event_label || `Pesanan #${orderId}`}
             </h1>
-            {!isLoading && order ? (
+            {order ? (
               <Badge className="tabular-nums" variant="secondary">
                 {services.length} jadwal · {totalPortions.toLocaleString('id-ID')} porsi
               </Badge>
@@ -168,7 +168,7 @@ export function OrderServicesPage() {
           </p>
         </div>
 
-        {validOrderId && !isLoading && order !== null ? (
+        {validOrderId && order !== null ? (
           <Button
             className="h-11 w-full sm:w-auto"
             onClick={openCreateSheet}
@@ -181,7 +181,7 @@ export function OrderServicesPage() {
         ) : null}
       </div>
 
-      {!isLoading && order ? (
+      {order ? (
         <Card className="py-0">
           <CardContent className="space-y-3 p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -273,7 +273,7 @@ export function OrderServicesPage() {
         </Card>
       ) : null}
 
-      {!isLoading && order !== null && services.length > 0 ? (
+      {order !== null && services.length > 0 ? (
         <div className="space-y-4">
           {services.map((service) => (
             <Card
