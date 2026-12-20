@@ -10,6 +10,7 @@ import { createCateringOrdersRouter } from "@/routes/catering-orders.route.js";
 import type {
     CreateCateringOrderInput,
     ListCateringOrdersQuery,
+    UpdateCateringOrderInput,
 } from "@/schemas/services/orders/catering-orders.schema.js";
 import type { AuthenticatedPrincipal } from "@/services/auth.service.js";
 import type { CateringOrdersUseCase } from "@/services/catering-orders.service.js";
@@ -62,6 +63,31 @@ export function createCateringOrdersHttpTestApp(overrides: Partial<CateringOrder
         getById: async (orderId: string, ownerId: string) => {
             calls.push({ method: "getById", args: [orderId, ownerId] });
             return { ...sampleOrder, id: orderId, user_id: ownerId };
+        },
+        update: async (orderId: string, input: UpdateCateringOrderInput, ownerId: string) => {
+            calls.push({ method: "update", args: [orderId, input, ownerId] });
+            return {
+                ...sampleOrder,
+                id: orderId,
+                user_id: ownerId,
+                ...(input.event_label !== undefined ? { event_label: input.event_label } : {}),
+                ...(input.source_channel !== undefined
+                    ? { source_channel: input.source_channel }
+                    : {}),
+                ...(input.delivery_address !== undefined
+                    ? { delivery_address: input.delivery_address }
+                    : {}),
+                ...(input.total_amount !== undefined
+                    ? {
+                          total_amount:
+                              input.total_amount === null ? null : String(input.total_amount),
+                      }
+                    : {}),
+                ...(input.notes !== undefined ? { notes: input.notes } : {}),
+            };
+        },
+        delete: async (orderId: string, ownerId: string) => {
+            calls.push({ method: "delete", args: [orderId, ownerId] });
         },
         ...overrides,
     };

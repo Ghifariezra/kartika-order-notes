@@ -25,6 +25,14 @@ export interface CreateCateringOrderInput {
   services: CreateOrderServiceInput[]
 }
 
+export interface UpdateCateringOrderInput {
+  event_label?: string | null
+  source_channel?: SourceChannel | null
+  delivery_address?: string
+  total_amount?: number | null
+  notes?: string | null
+}
+
 export interface PaginationMeta {
   page: number
   limit: number
@@ -72,6 +80,24 @@ export function createCateringOrder(input: CreateCateringOrderInput): Promise<Ca
   return apiRequest<CateringOrder>('/orders', {
     method: 'POST',
     body: JSON.stringify(input),
+    requiresAuth: true,
+  })
+}
+
+export function updateCateringOrder(
+  orderId: string,
+  input: UpdateCateringOrderInput,
+): Promise<CateringOrder> {
+  return apiRequest<CateringOrder>(`/orders/${encodeURIComponent(orderId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+    requiresAuth: true,
+  })
+}
+
+export function deleteCateringOrder(orderId: string): Promise<{ id: string; deleted: boolean }> {
+  return apiRequest<{ id: string; deleted: boolean }>(`/orders/${encodeURIComponent(orderId)}`, {
+    method: 'DELETE',
     requiresAuth: true,
   })
 }

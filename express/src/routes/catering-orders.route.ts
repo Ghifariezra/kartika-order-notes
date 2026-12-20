@@ -29,5 +29,11 @@ export function createCateringOrdersRouter(
         );
     }
     router.get("/:orderId", ...(requireOrderOwner ? [requireOrderOwner] : []), controller.getById);
+    router.patch("/:orderId", ...(requireOrderOwner ? [requireOrderOwner] : []), controller.update);
+    router.delete(
+        "/:orderId",
+        ...(requireOrderOwner ? [requireOrderOwner] : []),
+        controller.delete,
+    );
     return router;
 }
