@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StrictMode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/features/auth/auth.store'
@@ -43,7 +44,10 @@ beforeEach(() => {
   useAuthStore.setState(initialState, true)
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  vi.useRealTimers()
+  cleanup()
+})
 
 describe('SignInPage', () => {
   it('submit memanggil signIn dengan email ter-trim lalu pindah ke /orders', async () => {
@@ -141,20 +145,87 @@ describe('SignInPage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('menampilkan notice sesi berakhir (errorSource=expired) dan menghapusnya saat mengetik', async () => {
+  it('tetap menampilkan notice sesi berakhir di dalam StrictMode', () => {
+    useAuthStore.setState({
+      status: 'unauthenticated',
+      error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
+      errorSource: 'expired',
+    })
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={['/auth/sign-in']}>
+          <Routes>
+            <Route element={<SignInPage />} path="/auth/sign-in" />
+          </Routes>
+        </MemoryRouter>
+      </StrictMode>,
+    )
+
+    expect(screen.getByText('Sesi Anda telah berakhir. Silakan masuk kembali.')).toBeInTheDocument()
+  })
+
+  it('menjaga notice sesi berakhir saat autofill (onChange) dan menghapusnya saat submit', async () => {
+    const clearError = vi.fn(() => useAuthStore.setState({ error: null, errorSource: null }))
+    const signIn = vi.fn().mockRejectedValue(new Error('Email atau kata sandi salah.'))
     useAuthStore.setState({
       status: 'unauthenticated',
       error: 'Sesi telah berakhir. Silakan masuk kembali.',
       errorSource: 'expired',
+      clearError,
+      signIn,
     })
     renderSignIn()
 
     expect(screen.getByText('Sesi telah berakhir. Silakan masuk kembali.')).toBeInTheDocument()
 
-    await userEvent.type(screen.getByLabelText('Email'), 'a')
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'budi@example.com' } })
+    fireEvent.change(screen.getByLabelText('Kata sandi'), {
+      target: { value: 'password-panjang-123' },
+    })
+
+    expect(screen.getByText('Sesi telah berakhir. Silakan masuk kembali.')).toBeInTheDocument()
+    expect(clearError).not.toHaveBeenCalled()
+
+    submitFormOf(screen.getByRole('button', { name: 'Masuk' }))
+
+    await waitFor(() => expect(clearError).toHaveBeenCalledOnce())
     expect(
       screen.queryByText('Sesi telah berakhir. Silakan masuk kembali.'),
     ).not.toBeInTheDocument()
+    expect(await screen.findByText('Email atau kata sandi salah.')).toBeInTheDocument()
+  })
+
+  it('menampilkan keterangan server sedang menyala jika login lambat (> 3 detik)', async () => {
+    vi.useFakeTimers()
+    let finish!: () => void
+    useAuthStore.setState({
+      signIn: vi.fn().mockReturnValue(
+        new Promise<void>((resolve) => {
+          finish = resolve
+        }),
+      ),
+    })
+    renderSignIn()
+
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'budi@example.com' } })
+    fireEvent.change(screen.getByLabelText('Kata sandi'), {
+      target: { value: 'password-panjang-123' },
+    })
+    submitFormOf(screen.getByRole('button', { name: 'Masuk' }))
+
+    expect(screen.queryByText('Server sedang menyala, mohon tunggu...')).not.toBeInTheDocument()
+
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+
+    expect(screen.getByText('Server sedang menyala, mohon tunggu...')).toBeInTheDocument()
+
+    await act(async () => {
+      finish()
+    })
+
+    expect(screen.queryByText('Server sedang menyala, mohon tunggu...')).not.toBeInTheDocument()
   })
 })
 
@@ -228,5 +299,42 @@ describe('SignUpPage', () => {
     expect(screen.queryByText('Email atau password salah')).not.toBeInTheDocument()
     expect(useAuthStore.getState().error).toBeNull()
     expect(useAuthStore.getState().errorSource).toBeNull()
+  })
+
+  it('menampilkan keterangan server sedang menyala jika pendaftaran lambat (> 3 detik)', async () => {
+    vi.useFakeTimers()
+    let finish!: () => void
+    useAuthStore.setState({
+      signUp: vi.fn().mockReturnValue(
+        new Promise<void>((resolve) => {
+          finish = resolve
+        }),
+      ),
+    })
+    renderSignUp()
+
+    fireEvent.change(screen.getByLabelText('Nama lengkap'), { target: { value: 'Budi Santoso' } })
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'budi@example.com' } })
+    fireEvent.change(screen.getByLabelText('Kata sandi'), {
+      target: { value: 'password-panjang-123' },
+    })
+    fireEvent.change(screen.getByLabelText('Konfirmasi kata sandi'), {
+      target: { value: 'password-panjang-123' },
+    })
+    submitFormOf(screen.getByRole('button', { name: 'Daftar' }))
+
+    expect(screen.queryByText('Server sedang menyala, mohon tunggu...')).not.toBeInTheDocument()
+
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+
+    expect(screen.getByText('Server sedang menyala, mohon tunggu...')).toBeInTheDocument()
+
+    await act(async () => {
+      finish()
+    })
+
+    expect(screen.queryByText('Server sedang menyala, mohon tunggu...')).not.toBeInTheDocument()
   })
 })
