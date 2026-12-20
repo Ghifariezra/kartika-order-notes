@@ -29,7 +29,7 @@ export function PwaUpdatePrompt({ state, onReload, onDismiss }: PwaUpdatePromptP
   return (
     <div
       aria-live="polite"
-      className="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-50 rounded-2xl border bg-card p-4 shadow-lg md:inset-x-auto md:top-auto md:right-6 md:bottom-6 md:w-96"
+      className="print-hidden fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-50 rounded-2xl border bg-card p-4 shadow-lg md:inset-x-auto md:top-auto md:right-6 md:bottom-6 md:w-96"
       data-slot="pwa-update-prompt"
       role="status"
     >

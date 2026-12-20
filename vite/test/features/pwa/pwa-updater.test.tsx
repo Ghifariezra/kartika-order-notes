@@ -34,6 +34,7 @@ describe('PwaUpdater', () => {
     pwaStub.needRefresh = true
     render(<PwaUpdater />)
     expect(screen.getByRole('status')).toHaveTextContent('Versi baru tersedia')
+    expect(screen.getByRole('status')).toHaveClass('print-hidden')
     expect(screen.getByText(/Simpan dulu data yang sedang diisi/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Muat ulang' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Nanti' })).toBeInTheDocument()
