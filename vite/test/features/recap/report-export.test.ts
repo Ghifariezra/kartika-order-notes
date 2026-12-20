@@ -100,7 +100,8 @@ afterEach(() => {
 describe('buildRecapCsv', () => {
   it('csv starts with BOM and header', () => {
     const csv = buildRecapCsv(makeReport([makeRow()]))
-    expect(csv.startsWith('﻿No Pesanan,Tanggal Layanan,')).toBe(true)
+    expect(csv.charCodeAt(0)).toBe(0xfeff)
+    expect(csv.slice(1).startsWith('No Pesanan,Tanggal Layanan,')).toBe(true)
     expect(parseCsv(csv.slice(1))[0]).toEqual([...SERVICE_EXPORT_HEADERS])
   })
 
@@ -182,6 +183,15 @@ describe('buildRecapCsv', () => {
     expect(row[13]).toBe('')
     expect(csv).not.toContain('null')
   })
+
+  it('falls back to string for non-numeric order IDs and neutralises formulas', () => {
+    const csv = buildRecapCsv(
+      makeReport([makeRow({ orderId: 'ORD-12' }), makeRow({ orderId: '=1+1' })]),
+    )
+    const records = parseCsv(csv.slice(1))
+    expect(records[1][0]).toBe('ORD-12')
+    expect(records[2][0]).toBe("'=1+1")
+  })
 })
 
 describe('buildRecapXlsxSheets', () => {
@@ -193,17 +203,26 @@ describe('buildRecapXlsxSheets', () => {
     expect(header.map((cell) => cell.value)).toEqual([...SERVICE_EXPORT_HEADERS])
     expect(header.every((cell) => cell.fontWeight === 'bold')).toBe(true)
     const row = detail.data[1] as ({ value: unknown; type?: unknown } | null)[]
+    expect(row[0]).toMatchObject({ value: 7, type: Number })
     expect(row[8]).toMatchObject({ value: 1250000, type: Number, format: '#,##0' })
     expect(row[1]).toMatchObject({ value: '2026-12-05' })
     expect(detail.columns).toHaveLength(SERVICE_EXPORT_HEADERS.length)
   })
 
-  it('summary sheet contains period and kpi', () => {
+  it('preserves non-numeric orderId as string cell in XLSX detail sheet', () => {
+    const detail = buildRecapXlsxSheets(makeReport([makeRow({ orderId: 'ORD-12' })]))[1]
+    const row = detail.data[1] as ({ value: unknown; type?: unknown } | null)[]
+    expect(row[0]).toMatchObject({ value: 'ORD-12', type: String })
+  })
+
+  it('summary sheet contains period, kpi, and numeric 0% formatted percentages', () => {
     const summary = buildRecapXlsxSheets(makeReport([makeRow()]))[0]
     const flat = JSON.stringify(summary.data)
     expect(flat).toContain('Desember 2026')
     expect(flat).toContain('Jumlah Pesanan')
     expect(flat).toContain('1500000')
+    expect(summary.data[10]?.[2]).toEqual({ value: 0, type: Number, format: '0%' })
+    expect(summary.data[11]?.[2]).toEqual({ value: 1, type: Number, format: '0%' })
   })
 })
 
