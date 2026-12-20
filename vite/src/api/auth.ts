@@ -24,24 +24,39 @@ export interface SignUpInput {
   password: string
 }
 
+// Render free-tier dapat memerlukan waktu bangun > 15 detik pada request awal.
+const AUTH_TIMEOUT_MS = 45_000
+
 export function signIn(input: SignInInput): Promise<AuthSession> {
-  return apiRequest<AuthSession>('/auth/signin', {
-    method: 'POST',
-    body: JSON.stringify(input),
-  })
+  return apiRequest<AuthSession>(
+    '/auth/signin',
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+    AUTH_TIMEOUT_MS,
+  )
 }
 
 export function signUp(input: SignUpInput): Promise<AuthSession> {
-  return apiRequest<AuthSession>('/auth/signup', {
-    method: 'POST',
-    body: JSON.stringify(input),
-  })
+  return apiRequest<AuthSession>(
+    '/auth/signup',
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+    AUTH_TIMEOUT_MS,
+  )
 }
 
 export function getCurrentUser(): Promise<AuthSession> {
-  return apiRequest<AuthSession>('/auth/me', {
-    requiresAuth: true,
-  })
+  return apiRequest<AuthSession>(
+    '/auth/me',
+    {
+      requiresAuth: true,
+    },
+    AUTH_TIMEOUT_MS,
+  )
 }
 
 export function signOut(): Promise<{ logged_out: boolean }> {

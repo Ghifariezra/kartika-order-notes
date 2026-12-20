@@ -1,11 +1,12 @@
 import { BarChart3, CalendarClock, MessageSquareText, UtensilsCrossed } from 'lucide-react'
-import { type FormEvent, type ReactNode, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useDelayedFlag } from '@/lib/use-delayed-flag'
 import { useAuthStore } from './auth.store'
 
 const HIGHLIGHTS = [
@@ -110,18 +111,23 @@ function AuthFrame({
 
 export function SignInPage() {
   const signIn = useAuthStore((state) => state.signIn)
-  const authError = useAuthStore((state) => state.error)
+  const sessionNotice = useAuthStore((state) =>
+    state.errorSource === 'expired' ? state.error : null,
+  )
+  const clearAuthError = useAuthStore((state) => state.clearError)
   const location = useLocation()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const showSlowServerNotice = useDelayedFlag(isSubmitting)
   const from = (location.state as { from?: string } | null)?.from ?? '/orders'
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
+    clearAuthError()
     setIsSubmitting(true)
     try {
       await signIn({ email: email.trim(), password })
@@ -132,6 +138,8 @@ export function SignInPage() {
       setIsSubmitting(false)
     }
   }
+
+  const displayError = error || sessionNotice
 
   return (
     <AuthFrame
@@ -148,7 +156,10 @@ export function SignInPage() {
                 autoComplete="email"
                 className="h-11 bg-background"
                 id="sign-in-email"
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) => {
+                  setEmail(event.target.value)
+                  if (error) setError('')
+                }}
                 placeholder="nama@contoh.com"
                 required
                 type="email"
@@ -161,21 +172,33 @@ export function SignInPage() {
                 autoComplete="current-password"
                 className="h-11 bg-background"
                 id="sign-in-password"
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) => {
+                  setPassword(event.target.value)
+                  if (error) setError('')
+                }}
                 placeholder="Minimal 12 karakter"
                 required
                 type="password"
                 value={password}
               />
             </div>
-            {error || authError ? (
+            {displayError ? (
               <Alert variant="destructive">
-                <AlertDescription className="text-pretty">{error || authError}</AlertDescription>
+                <AlertDescription className="text-pretty">{displayError}</AlertDescription>
               </Alert>
             ) : null}
             <Button className="mt-1 h-11 w-full" disabled={isSubmitting} size="lg" type="submit">
               {isSubmitting ? 'Memproses...' : 'Masuk'}
             </Button>
+            {isSubmitting && showSlowServerNotice ? (
+              <p
+                aria-live="polite"
+                className="text-center text-xs text-muted-foreground"
+                role="status"
+              >
+                Server sedang menyala, mohon tunggu...
+              </p>
+            ) : null}
           </form>
         </CardContent>
       </Card>
@@ -195,7 +218,7 @@ export function SignInPage() {
 
 export function SignUpPage() {
   const signUp = useAuthStore((state) => state.signUp)
-  const authError = useAuthStore((state) => state.error)
+  const clearAuthError = useAuthStore((state) => state.clearError)
   const navigate = useNavigate()
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -203,6 +226,11 @@ export function SignUpPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const showSlowServerNotice = useDelayedFlag(isSubmitting)
+
+  useEffect(() => {
+    clearAuthError()
+  }, [clearAuthError])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -242,7 +270,10 @@ export function SignUpPage() {
                 className="h-11 bg-background"
                 id="sign-up-name"
                 maxLength={120}
-                onChange={(event) => setFullName(event.target.value)}
+                onChange={(event) => {
+                  setFullName(event.target.value)
+                  if (error) setError('')
+                }}
                 placeholder="Contoh: Gerry Oktavia"
                 required
                 value={fullName}
@@ -255,7 +286,10 @@ export function SignUpPage() {
                 className="h-11 bg-background"
                 id="sign-up-email"
                 name="email"
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) => {
+                  setEmail(event.target.value)
+                  if (error) setError('')
+                }}
                 placeholder="nama@contoh.com"
                 required
                 type="email"
@@ -271,7 +305,10 @@ export function SignUpPage() {
                 maxLength={128}
                 minLength={12}
                 name="new-password"
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) => {
+                  setPassword(event.target.value)
+                  if (error) setError('')
+                }}
                 placeholder="Minimal 12 karakter"
                 required
                 type="password"
@@ -287,21 +324,33 @@ export function SignUpPage() {
                 maxLength={128}
                 minLength={12}
                 name="confirm-password"
-                onChange={(event) => setConfirmPassword(event.target.value)}
+                onChange={(event) => {
+                  setConfirmPassword(event.target.value)
+                  if (error) setError('')
+                }}
                 placeholder="Ulangi kata sandi"
                 required
                 type="password"
                 value={confirmPassword}
               />
             </div>
-            {error || authError ? (
+            {error ? (
               <Alert variant="destructive">
-                <AlertDescription className="text-pretty">{error || authError}</AlertDescription>
+                <AlertDescription className="text-pretty">{error}</AlertDescription>
               </Alert>
             ) : null}
             <Button className="mt-1 h-11 w-full" disabled={isSubmitting} size="lg" type="submit">
               {isSubmitting ? 'Membuat akun...' : 'Daftar'}
             </Button>
+            {isSubmitting && showSlowServerNotice ? (
+              <p
+                aria-live="polite"
+                className="text-center text-xs text-muted-foreground"
+                role="status"
+              >
+                Server sedang menyala, mohon tunggu...
+              </p>
+            ) : null}
           </form>
         </CardContent>
       </Card>
