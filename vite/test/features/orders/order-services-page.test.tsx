@@ -114,6 +114,16 @@ beforeEach(() => {
 })
 
 describe('OrderServicesPage', () => {
+  it('shows contextual guide link', async () => {
+    vi.mocked(ordersApi.getCateringOrder).mockResolvedValue(makeOrderDetail())
+    renderOrderServicesPage()
+    await screen.findByRole('heading', { level: 1, name: 'Seminar Pendidikan Nasional' })
+    expect(screen.getAllByRole('link', { name: 'Panduan halaman ini' })[0]).toHaveAttribute(
+      'href',
+      '/guide?tab=pesanan',
+    )
+  })
+
   it('memuat getCateringOrder dan menampilkan ringkasan header pesanan serta jadwal terurut', async () => {
     vi.mocked(ordersApi.getCateringOrder).mockResolvedValue(makeOrderDetail())
 

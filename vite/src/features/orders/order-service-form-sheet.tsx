@@ -260,7 +260,10 @@ export function OrderServiceFormSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <form className="space-y-5 p-6" onSubmit={(event) => void handleSubmit(event)}>
+        <form
+          className="space-y-5 p-4 pb-0 sm:p-6 sm:pb-0"
+          onSubmit={(event) => void handleSubmit(event)}
+        >
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="sheet-service-date">
@@ -422,8 +425,8 @@ export function OrderServiceFormSheet({
             <div className="flex items-center justify-between gap-2">
               <Label>Daftar menu ({menuItems.length})</Label>
               <Button
+                className="h-11 gap-2 px-3"
                 onClick={() => setMenuItems((rows) => [...rows, emptyMenuRow()])}
-                size="sm"
                 type="button"
                 variant="outline"
               >
@@ -449,7 +452,7 @@ export function OrderServiceFormSheet({
                         <Input
                           aria-invalid={Boolean(rowError)}
                           aria-label={`Nama menu ${index + 1}`}
-                          className="h-10 flex-1 bg-background"
+                          className="h-11 flex-1 bg-background"
                           maxLength={MAX_ITEM_NAME_LENGTH}
                           onChange={(event) => {
                             const value = event.target.value
@@ -469,7 +472,8 @@ export function OrderServiceFormSheet({
                               prev.filter((item) => item.localId !== row.localId),
                             )
                           }
-                          size="icon-sm"
+                          className="size-11"
+                          size="icon"
                           type="button"
                           variant="ghost"
                         >
@@ -479,7 +483,7 @@ export function OrderServiceFormSheet({
                       <div className="grid grid-cols-2 gap-2">
                         <Input
                           aria-label={`Jumlah item ${index + 1}`}
-                          className="h-9 bg-background text-sm tabular-nums"
+                          className="h-11 bg-background tabular-nums"
                           max={MAX_MENU_QUANTITY}
                           min={0.01}
                           onChange={(event) => {
@@ -497,7 +501,7 @@ export function OrderServiceFormSheet({
                         />
                         <Input
                           aria-label={`Satuan item ${index + 1}`}
-                          className="h-9 bg-background text-sm"
+                          className="h-11 bg-background"
                           maxLength={MAX_QUANTITY_UNIT_LENGTH}
                           onChange={(event) => {
                             const value = event.target.value
@@ -539,7 +543,7 @@ export function OrderServiceFormSheet({
             </Alert>
           ) : null}
 
-          <SheetFooter className="flex-col-reverse gap-2 border-t px-0 pt-4 sm:flex-row">
+          <SheetFooter className="sticky bottom-0 z-10 -mx-4 mt-2 flex-col-reverse gap-2 border-t bg-popover px-4 sm:-mx-6 sm:px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:flex-row">
             <Button
               className="h-11"
               disabled={isSubmitting}
@@ -549,7 +553,7 @@ export function OrderServiceFormSheet({
             >
               Batal
             </Button>
-            <Button className="h-11" disabled={isSubmitting} type="submit">
+            <Button className="h-12 text-base" disabled={isSubmitting} type="submit">
               {isSubmitting
                 ? 'Menyimpan...'
                 : editingService

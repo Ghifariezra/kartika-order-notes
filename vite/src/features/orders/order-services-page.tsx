@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { deleteOrderService, type OrderService } from '@/api/order-services'
 import { type CateringOrder, deleteCateringOrder, getCateringOrder } from '@/api/orders'
+import { PageHeader } from '@/components/common/page-header'
 import { MealPeriodBadge, SourceChannelBadge } from '@/components/orders/order-badges'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
@@ -169,45 +170,43 @@ export function OrderServicesPage() {
   return (
     <section className="space-y-5">
       <div>
-        <Button nativeButton={false} render={<Link to="/orders" />} size="sm" variant="ghost">
+        <Button
+          className="-ml-2 h-11 gap-2 px-3"
+          nativeButton={false}
+          render={<Link to="/orders" />}
+          variant="ghost"
+        >
           <ArrowLeft aria-hidden="true" />
           <span>Kembali ke pesanan</span>
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase text-primary">Detail Jadwal Pesanan</p>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-balance text-2xl font-semibold sm:text-3xl">
-              {order?.event_label || `Pesanan #${orderId}`}
-            </h1>
-            {order ? (
-              <Badge className="tabular-nums" variant="secondary">
-                {services.length} jadwal · {totalPortions.toLocaleString('id-ID')} porsi
-              </Badge>
-            ) : null}
-          </div>
-          <p className="text-pretty text-sm text-muted-foreground">
-            Kelola jadwal makan (Pagi, Siang, Malam) dan rincian menu untuk pesanan ini.
-          </p>
-        </div>
-
-        {validOrderId && order !== null ? (
-          <Button
-            className="h-11 w-full sm:w-auto"
-            onClick={openCreateSheet}
-            size="lg"
-            type="button"
-          >
-            <Plus aria-hidden="true" />
-            <span>Tambah jadwal</span>
-          </Button>
-        ) : null}
-      </div>
+      <PageHeader
+        actions={
+          validOrderId && order !== null ? (
+            <Button
+              className="h-12 w-full gap-2 px-5 text-base sm:w-auto"
+              onClick={openCreateSheet}
+              size="lg"
+              type="button"
+            >
+              <Plus aria-hidden="true" className="size-5" />
+              <span>Tambah jadwal</span>
+            </Button>
+          ) : null
+        }
+        description="Kelola jadwal makan (Pagi, Siang, Malam) dan rincian menu untuk pesanan ini."
+        eyebrow={
+          order
+            ? `Detail Pesanan · ${services.length} jadwal · ${totalPortions.toLocaleString('id-ID')} porsi`
+            : 'Detail Pesanan'
+        }
+        helpTab="pesanan"
+        title={order?.event_label || `Pesanan #${orderId}`}
+      />
 
       {order ? (
-        <Card className="py-0">
+        <Card className="rounded-2xl py-0">
           <CardContent className="space-y-3 p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-medium text-muted-foreground tabular-nums">
@@ -221,13 +220,15 @@ export function OrderServicesPage() {
                 aria-hidden="true"
                 className="mt-0.5 size-4 shrink-0 text-muted-foreground/80"
               />
-              <span className="text-pretty">{order.delivery_address}</span>
+              <span className="min-w-0 text-pretty break-words text-foreground">
+                {order.delivery_address}
+              </span>
             </p>
 
             <dl className="grid grid-cols-2 gap-3 border-t pt-3 sm:grid-cols-3">
-              <div>
+              <div className="col-span-2 sm:col-span-1">
                 <dt className="text-xs text-muted-foreground">Total nominal</dt>
-                <dd className="mt-0.5 text-sm font-semibold tabular-nums">
+                <dd className="mt-0.5 text-lg font-bold tabular-nums">
                   {formatRupiah(order.total_amount, 'Belum ditentukan')}
                 </dd>
               </div>
@@ -253,10 +254,10 @@ export function OrderServicesPage() {
               </Alert>
             ) : null}
 
-            <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
+            <div className="grid grid-cols-2 gap-2 border-t pt-3 sm:flex sm:justify-end">
               <Button
+                className="h-11 gap-2 px-4"
                 onClick={() => setOrderEditOpen(true)}
-                size="sm"
                 type="button"
                 variant="outline"
               >
@@ -268,8 +269,8 @@ export function OrderServicesPage() {
                 <AlertDialogTrigger
                   render={
                     <Button
+                      className="h-11 gap-2 px-4"
                       disabled={isDeletingOrder}
-                      size="sm"
                       type="button"
                       variant="destructive"
                     >
@@ -334,7 +335,7 @@ export function OrderServicesPage() {
                 </EmptyDescription>
               </EmptyHeader>
               {validOrderId ? (
-                <Button onClick={openCreateSheet} size="lg" type="button">
+                <Button className="h-11 gap-2 px-4" onClick={openCreateSheet} type="button">
                   <Plus aria-hidden="true" />
                   <span>Tambah jadwal pertama</span>
                 </Button>
@@ -348,7 +349,7 @@ export function OrderServicesPage() {
         <div className="space-y-4">
           {services.map((service) => (
             <Card
-              className={cn('py-0', getMealPeriodAccentClass(service.meal_period))}
+              className={cn('rounded-2xl py-0', getMealPeriodAccentClass(service.meal_period))}
               key={service.id}
             >
               <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 border-b py-4 sm:py-5">
@@ -371,12 +372,12 @@ export function OrderServicesPage() {
                   </CardDescription>
                 </div>
 
-                <Badge
-                  className="h-auto px-3 py-1.5 text-sm font-semibold tabular-nums"
-                  variant="secondary"
-                >
-                  {service.portion_count.toLocaleString('id-ID')} porsi
-                </Badge>
+                <span className="rounded-xl bg-primary/10 px-3 py-1.5 text-right">
+                  <span className="block text-xl leading-tight font-bold text-primary tabular-nums">
+                    {service.portion_count.toLocaleString('id-ID')}
+                  </span>
+                  <span className="block text-[11px] font-medium text-primary/80">porsi</span>
+                </span>
               </CardHeader>
 
               <CardContent className="space-y-4 p-4 sm:p-5">
@@ -454,10 +455,10 @@ export function OrderServicesPage() {
                   </Alert>
                 ) : null}
 
-                <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
+                <div className="grid grid-cols-2 gap-2 border-t pt-3 sm:flex sm:justify-end">
                   <Button
+                    className="h-11 gap-2 px-4"
                     onClick={() => openEditSheet(service)}
-                    size="sm"
                     type="button"
                     variant="outline"
                   >
@@ -469,8 +470,8 @@ export function OrderServicesPage() {
                     <AlertDialogTrigger
                       render={
                         <Button
+                          className="h-11 gap-2 px-4"
                           disabled={deletingId === service.id}
-                          size="sm"
                           type="button"
                           variant="destructive"
                         >

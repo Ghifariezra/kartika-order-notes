@@ -9,7 +9,11 @@ vi.mock('@/components/layouts/app-layout', async () => {
   const { Outlet } = await import('react-router-dom')
   return { AppLayout: () => <Outlet /> }
 })
+vi.mock('@/features/guide/guide-page', () => ({ GuidePage: () => <p>Halaman guide</p> }))
 vi.mock('@/features/orders/orders-page', () => ({ OrdersPage: () => <p>Halaman orders</p> }))
+vi.mock('@/features/recap/report/recap-report-page', () => ({
+  RecapReportPage: () => <p>Halaman report</p>,
+}))
 vi.mock('@/features/users/users-page', () => ({ UsersPage: () => <p>Halaman users</p> }))
 vi.mock('@/features/users/user-create-page', () => ({
   UserCreatePage: () => <p>Halaman user create</p>,
@@ -44,5 +48,18 @@ describe('buildRoutes', () => {
 
     expect(await screen.findByText('Halaman users')).toBeInTheDocument()
     expect(memoryRouter.state.location.pathname).toBe('/users')
+  })
+
+  it('tetap mengizinkan route /guide dan /recap/report', async () => {
+    const guideRouter = createMemoryRouter(buildRoutes(false), { initialEntries: ['/guide'] })
+    const { unmount } = render(<RouterProvider router={guideRouter} />)
+    expect(await screen.findByText('Halaman guide')).toBeInTheDocument()
+    unmount()
+
+    const reportRouter = createMemoryRouter(buildRoutes(false), {
+      initialEntries: ['/recap/report'],
+    })
+    render(<RouterProvider router={reportRouter} />)
+    expect(await screen.findByText('Halaman report')).toBeInTheDocument()
   })
 })

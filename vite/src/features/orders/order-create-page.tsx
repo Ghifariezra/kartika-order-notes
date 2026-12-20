@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardPaste,
-  Database,
   FileEdit,
   Info,
   MapPin,
@@ -25,6 +24,8 @@ import {
   type ParseChatErrorInfo,
   parseOrderChat,
 } from '@/api/parse-chat'
+import { PageHeader } from '@/components/common/page-header'
+import { StickyActionBar } from '@/components/common/sticky-action-bar'
 import { MealPeriodBadge, SourceChannelBadge } from '@/components/orders/order-badges'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -35,6 +36,7 @@ import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
+import { CreateStepper } from '@/features/orders/create-stepper'
 import {
   buildCreateOrderPayload,
   CHAT_PRESETS,
@@ -279,33 +281,29 @@ export function OrderCreatePage() {
 
   return (
     <section className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase text-primary">Catat Pesanan Baru</p>
-          <h1 className="text-balance text-2xl font-semibold sm:text-3xl">
-            {step === 'paste'
-              ? 'Tempel Chat Pesanan'
-              : step === 'review'
-                ? 'Periksa & Koreksi Pesanan'
-                : 'Pesanan Berhasil Disimpan'}
-          </h1>
-          <p className="text-pretty text-sm text-muted-foreground">
-            Tempel teks chat pelanggan untuk dibaca otomatis, koreksi kolomnya, lalu simpan ke
-            daftar pesanan.
-          </p>
-        </div>
+      <PageHeader
+        description="Tempel chat pelanggan agar dibaca otomatis, periksa kolomnya, lalu simpan."
+        eyebrow="Catat Pesanan Baru"
+        helpTab="catat"
+        title={
+          step === 'paste'
+            ? 'Tempel Chat Pesanan'
+            : step === 'review'
+              ? 'Periksa & Koreksi Pesanan'
+              : 'Pesanan Berhasil Disimpan'
+        }
+      />
 
-        <Badge variant="outline">Langkah {step === 'paste' ? '1' : '2'} dari 2</Badge>
-      </div>
+      <CreateStepper current={step === 'paste' ? 1 : step === 'review' ? 2 : 'done'} />
 
       {step === 'paste' ? (
         <div className="space-y-4">
-          <Card className="py-0">
+          <Card className="rounded-2xl py-0">
             <CardHeader className="border-b py-4 sm:py-5">
               <div className="space-y-1">
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <ClipboardPaste aria-hidden="true" className="size-4 text-primary" />
-                  <span>1. Tempel Teks Chat</span>
+                  <ClipboardPaste aria-hidden="true" className="size-5 text-primary" />
+                  <span>Tempel Teks Chat</span>
                 </CardTitle>
                 <CardDescription className="text-pretty">
                   Pilih contoh cepat untuk mencoba atau tempel chat pesanan langsung dari WhatsApp /
@@ -329,7 +327,7 @@ export function OrderCreatePage() {
                         setParseErrorInfo(null)
                         setClarificationWarnings([])
                       }}
-                      size="sm"
+                      className="h-11 rounded-full px-4"
                       type="button"
                       variant="outline"
                     >
@@ -341,7 +339,9 @@ export function OrderCreatePage() {
 
               <div className="grid gap-2">
                 <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="raw-chat-textarea">Teks chat pesanan</Label>
+                  <Label className="text-sm font-semibold" htmlFor="raw-chat-textarea">
+                    Teks chat pesanan
+                  </Label>
                   <span
                     className={cn(
                       'text-xs tabular-nums',
@@ -354,7 +354,7 @@ export function OrderCreatePage() {
                 </div>
                 <Textarea
                   aria-invalid={Boolean(parseErrorInfo?.inlineOnly) || isChatTooLong}
-                  className="min-h-44 bg-background leading-relaxed"
+                  className="min-h-52 bg-background text-base leading-relaxed"
                   id="raw-chat-textarea"
                   onChange={(event) => {
                     setRawChat(event.target.value)
@@ -368,7 +368,7 @@ export function OrderCreatePage() {
                   <p className="text-xs font-medium text-destructive">{parseErrorInfo.message}</p>
                 ) : null}
                 <p className="text-xs text-muted-foreground">
-                  Teks chat hanya dipakai untuk pembacaan sementara dan tidak disimpan ke database.
+                  Teks chat hanya dipakai sementara untuk dibaca dan tidak disimpan.
                 </p>
               </div>
 
@@ -383,8 +383,8 @@ export function OrderCreatePage() {
                       ))}
                     </ul>
                     <Button
+                      className="h-11"
                       onClick={() => handleOpenManualForm('Chat belum cukup lengkap')}
-                      size="sm"
                       type="button"
                       variant="outline"
                     >
@@ -416,8 +416,8 @@ export function OrderCreatePage() {
                     <div className="flex flex-wrap gap-2">
                       {parseErrorInfo.showManualFallback ? (
                         <Button
+                          className="h-11"
                           onClick={() => handleOpenManualForm(parseErrorInfo.title)}
-                          size="sm"
                           type="button"
                           variant="outline"
                         >
@@ -427,9 +427,9 @@ export function OrderCreatePage() {
                       ) : null}
                       {parseErrorInfo.showRetry ? (
                         <Button
+                          className="h-11"
                           disabled={isParsing}
                           onClick={() => void handleParseChat()}
-                          size="sm"
                           type="button"
                           variant="ghost"
                         >
@@ -444,7 +444,7 @@ export function OrderCreatePage() {
 
               <div className="flex flex-col gap-2.5 pt-1 sm:flex-row">
                 <Button
-                  className="h-11 flex-1"
+                  className="h-12 flex-1 gap-2 text-base"
                   disabled={isParsing || isChatTooLong}
                   onClick={() => void handleParseChat()}
                   size="lg"
@@ -454,7 +454,7 @@ export function OrderCreatePage() {
                   <span>{isParsing ? 'Membaca isi chat...' : 'Baca Chat dengan AI'}</span>
                 </Button>
                 <Button
-                  className="h-11 sm:w-auto"
+                  className="h-12 gap-2 text-base sm:w-auto sm:px-5"
                   disabled={isParsing}
                   onClick={() => handleOpenManualForm()}
                   size="lg"
@@ -474,9 +474,9 @@ export function OrderCreatePage() {
         <form className="space-y-5" noValidate onSubmit={(event) => void handleSaveDraft(event)}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Button
+              className="-ml-2 h-11 gap-2 px-3"
               disabled={isSaving}
               onClick={() => setStep('paste')}
-              size="sm"
               type="button"
               variant="ghost"
             >
@@ -495,13 +495,6 @@ export function OrderCreatePage() {
               <Badge variant="secondary">
                 {entrySource === 'ai' ? 'Hasil Pembacaan AI (Bisa Diedit)' : 'Mode Isi Manual'}
               </Badge>
-              <Badge
-                className="gap-1 border-success/40 bg-success-muted text-success"
-                variant="outline"
-              >
-                <Database aria-hidden="true" className="size-3" />
-                <span>Simpan: API Asli</span>
-              </Badge>
             </div>
           </div>
 
@@ -510,8 +503,8 @@ export function OrderCreatePage() {
               <Info aria-hidden="true" className="size-4 text-primary" />
               <AlertTitle>Mengisi Formulir Manual ({manualFallbackReason})</AlertTitle>
               <AlertDescription className="text-pretty text-xs text-foreground/80">
-                Pengisian manual tetap tersambung ke penyimpanan database asli melalui POST
-                /api/v1/orders.
+                Pesanan yang diisi manual tetap tersimpan dengan aman dan muncul di Daftar Pesanan
+                serta Rekap.
               </AlertDescription>
             </Alert>
           ) : null}
@@ -524,8 +517,7 @@ export function OrderCreatePage() {
                     Referensi Teks Chat (Sementara)
                   </CardTitle>
                   <CardDescription className="text-pretty text-xs">
-                    Hanya tampil di layar untuk membantu pengisian manual dan tidak disimpan ke
-                    database.
+                    Hanya tampil di layar untuk membantu pengisian manual dan tidak disimpan.
                   </CardDescription>
                 </div>
                 <Button
@@ -1413,9 +1405,9 @@ export function OrderCreatePage() {
             })}
           </div>
 
-          <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:justify-end">
+          <StickyActionBar className="flex gap-2.5 sm:justify-end">
             <Button
-              className="h-11"
+              className="h-12 px-5"
               disabled={isSaving}
               onClick={() => setStep('paste')}
               size="lg"
@@ -1424,11 +1416,16 @@ export function OrderCreatePage() {
             >
               Kembali
             </Button>
-            <Button className="h-11" disabled={isSaving} size="lg" type="submit">
+            <Button
+              className="h-12 flex-1 gap-2 text-base sm:flex-none sm:px-6"
+              disabled={isSaving}
+              size="lg"
+              type="submit"
+            >
               {isSaving ? <Spinner /> : null}
               <span>{isSaving ? 'Menyimpan pesanan...' : 'Simpan Pesanan'}</span>
             </Button>
-          </div>
+          </StickyActionBar>
         </form>
       ) : null}
 
@@ -1445,7 +1442,7 @@ export function OrderCreatePage() {
                   <Badge variant="outline">Order #{savedOrder.id}</Badge>
                 </div>
                 <p className="text-pretty text-sm text-muted-foreground">
-                  Pesanan dan {savedOrder.services.length} jadwal makan telah tersimpan ke database.
+                  Pesanan dan {savedOrder.services.length} jadwal makan telah tersimpan.
                 </p>
               </div>
             </div>

@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test'
 import type { CateringOrder } from '../../src/api/orders'
 import type { ParseChatResult } from '../../src/api/parse-chat'
+import { buildMonthlyRecapFromOrders } from '../../src/lib/recap-calculator'
 
 export const API_URL = 'http://127.0.0.1:4010'
 
@@ -76,6 +77,8 @@ interface MockApiOptions {
   parseChatHandler?: (body: unknown) => { status: number; body: unknown }
   /** ID pesanan hasil mock POST /orders. */
   createdOrderId?: string
+  /** Default true: tandai tutorial onboarding sudah selesai agar overlay tidak menutupi tes lama. */
+  onboardingDone?: boolean
 }
 
 function filterOrders(
@@ -123,6 +126,12 @@ function filterOrders(
 export async function mockApi(page: Page, options: MockApiOptions = {}) {
   let authenticated = options.authenticated ?? false
   const orders = options.orders ?? []
+
+  if (options.onboardingDone ?? true) {
+    await page.addInitScript((userId) => {
+      window.localStorage.setItem(`kartika:onboarding:v1:${userId}`, 'completed')
+    }, testUser.id)
+  }
 
   await page.route(`${API_URL}/**`, async (route: Route) => {
     const request = route.request()
@@ -176,6 +185,12 @@ export async function mockApi(page: Page, options: MockApiOptions = {}) {
           200,
           ok({ items, pagination: { page: pageNum, limit, total, total_pages: totalPages } }),
         )
+      }
+
+      case 'GET /orders/recap': {
+        const from = searchParams.get('from') ?? ''
+        const to = searchParams.get('to') ?? from
+        return json(200, ok(buildMonthlyRecapFromOrders(orders, from, to).recap))
       }
 
       case 'POST /orders/parse-chat': {

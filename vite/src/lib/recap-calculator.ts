@@ -264,3 +264,31 @@ export function buildMonthlyRecapFromOrders(
     breakdownByMonth,
   }
 }
+
+export function groupOrdersByEarliestMonth(
+  orders: readonly CateringOrder[],
+  from: string,
+  to: string,
+): Record<string, CateringOrder[]> {
+  const months = new Set(enumerateMonths(from, to))
+  const grouped: Record<string, { order: CateringOrder; earliest: string }[]> = {}
+
+  for (const order of orders) {
+    const earliest = getOrderEarliestServiceDate(order)
+    if (!earliest) continue
+    const monthKey = earliest.slice(0, 7)
+    if (!months.has(monthKey)) continue
+    grouped[monthKey] ??= []
+    grouped[monthKey].push({ order, earliest })
+  }
+
+  const result: Record<string, CateringOrder[]> = {}
+  for (const [month, entries] of Object.entries(grouped)) {
+    entries.sort((a, b) => {
+      if (a.earliest !== b.earliest) return a.earliest < b.earliest ? -1 : 1
+      return a.order.id.localeCompare(b.order.id, undefined, { numeric: true })
+    })
+    result[month] = entries.map((entry) => entry.order)
+  }
+  return result
+}
