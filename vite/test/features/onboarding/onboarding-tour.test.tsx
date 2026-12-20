@@ -87,16 +87,44 @@ describe('OnboardingTour', () => {
     expect(getOnboardingStatus('u1')).toBe('completed')
   })
 
-  it('marks skipped when closed early', () => {
+  it.each(['close', 'escape', 'overlay'] as const)(
+    'marks skipped when dismissed with reason %s',
+    (reason) => {
+      render(<OnboardingTour />)
+      act(() => {
+        vi.advanceTimersByTime(450)
+      })
+      lastConfig().onDestroyed?.(undefined, {}, { reason } as never)
+      expect(getOnboardingStatus('u1')).toBe('skipped')
+    },
+  )
+
+  it.each(['api', 'replaced'] as const)(
+    'does not persist skipped when destroyed programmatically with reason %s',
+    (reason) => {
+      render(<OnboardingTour />)
+      act(() => {
+        vi.advanceTimersByTime(450)
+      })
+      lastConfig().onDestroyed?.(undefined, {}, { reason } as never)
+      expect(getOnboardingStatus('u1')).toBeNull()
+    },
+  )
+
+  it('keeps completed status when restarted tour is destroyed with reason api', () => {
+    setOnboardingStatus('u1', 'completed')
     render(<OnboardingTour />)
+    act(() => {
+      useOnboardingStore.getState().requestStart()
+    })
     act(() => {
       vi.advanceTimersByTime(450)
     })
-    lastConfig().onDestroyed?.(undefined, {}, { reason: 'close' } as never)
-    expect(getOnboardingStatus('u1')).toBe('skipped')
+    lastConfig().onDestroyed?.(undefined, {}, { reason: 'api' } as never)
+    expect(getOnboardingStatus('u1')).toBe('completed')
   })
 
-  it('adds a Lewati button that destroys the tour', () => {
+  it('adds a Lewati button that marks skipped and destroys the tour', () => {
     render(<OnboardingTour />)
     act(() => {
       vi.advanceTimersByTime(450)
@@ -113,6 +141,7 @@ describe('OnboardingTour', () => {
     const skip = footer.querySelector('button')
     expect(skip?.textContent).toBe('Lewati')
     skip?.click()
+    expect(getOnboardingStatus('u1')).toBe('skipped')
     expect(fakeDriver.destroy).toHaveBeenCalled()
   })
 

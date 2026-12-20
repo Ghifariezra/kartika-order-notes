@@ -1,4 +1,4 @@
-import { type Driver, type DriveStep, driver } from 'driver.js'
+import { type DestroyReason, type Driver, type DriveStep, driver } from 'driver.js'
 import { useEffect, useRef } from 'react'
 import { useAuthStore } from '@/features/auth/auth.store'
 import { useOnboardingStore } from '@/features/onboarding/onboarding.store'
@@ -7,6 +7,7 @@ import { getOnboardingStatus, setOnboardingStatus } from '@/features/onboarding/
 
 const START_DELAY_MS = 400
 const MOBILE_QUERY = '(max-width: 767px)'
+const USER_DISMISS_REASONS = new Set<DestroyReason>(['close', 'escape', 'overlay'])
 
 function isMobileViewport(): boolean {
   if (typeof window.matchMedia !== 'function') return window.innerWidth < 768
@@ -67,11 +68,18 @@ export function OnboardingTour() {
           skip.type = 'button'
           skip.className = 'kartika-tour-skip'
           skip.textContent = 'Lewati'
-          skip.addEventListener('click', () => activeDriver.destroy())
+          skip.addEventListener('click', () => {
+            setOnboardingStatus(userId, 'skipped')
+            activeDriver.destroy()
+          })
           popover.footer.prepend(skip)
         },
         onDestroyed: (_element, _step, opts) => {
-          setOnboardingStatus(userId, opts.reason === 'done' ? 'completed' : 'skipped')
+          if (opts.reason === 'done') {
+            setOnboardingStatus(userId, 'completed')
+          } else if (opts.reason && USER_DISMISS_REASONS.has(opts.reason)) {
+            setOnboardingStatus(userId, 'skipped')
+          }
           driverRef.current = null
         },
       })

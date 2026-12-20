@@ -41,7 +41,6 @@ export interface XlsxSheetSpec {
 
 const COLUMN_WIDTHS = [11, 15, 13, 10, 16, 16, 8, 15, 16, 40, 24, 36, 16, 16]
 const MONEY_COLUMNS = new Set([7, 8, 13])
-const NUMBER_COLUMNS = new Set([0, 6, 7, 8, 13])
 
 function toNumberOrNull(value: string | null): number | null {
   if (value === null || value === '') return null
@@ -49,9 +48,16 @@ function toNumberOrNull(value: string | null): number | null {
   return Number.isFinite(numeric) ? numeric : null
 }
 
+function toOrderIdCell(orderId: string): number | string | null {
+  const trimmed = orderId.trim()
+  if (trimmed === '') return null
+  const numeric = Number(trimmed)
+  return Number.isSafeInteger(numeric) ? numeric : trimmed
+}
+
 function serviceRowValues(row: ReportServiceRow): CellValue[] {
   return [
-    toNumberOrNull(row.orderId),
+    toOrderIdCell(row.orderId),
     row.serviceDate,
     getMealPeriodLabel(row.mealPeriod),
     row.readyTime,
@@ -99,6 +105,10 @@ function numberCell(value: number | null, money = false): XlsxCell | null {
   return money ? { value, type: Number, format: '#,##0' } : { value, type: Number }
 }
 
+function percentCell(percent: number): XlsxCell {
+  return { value: percent / 100, type: Number, format: '0%' }
+}
+
 function buildSummarySheet(report: RecapReport): XlsxSheetSpec {
   const data: (XlsxCell | null)[][] = [
     [headerCell('Laporan Rekap Pesanan Bulanan — Masakan Kartika')],
@@ -114,14 +124,14 @@ function buildSummarySheet(report: RecapReport): XlsxSheetSpec {
     ...report.byMealPeriod.map((row) => [
       textCell(row.label),
       numberCell(row.portions),
-      textCell(`${row.percent}%`),
+      percentCell(row.percent),
     ]),
     [],
     [headerCell('Jenis Penyajian'), headerCell('Porsi'), headerCell('Persen')],
     ...report.byServingStyle.map((row) => [
       textCell(row.label),
       numberCell(row.portions),
-      textCell(`${row.percent}%`),
+      percentCell(row.percent),
     ]),
     [],
     [headerCell('Kanal Pesanan'), headerCell('Jumlah Pesanan')],
@@ -136,8 +146,8 @@ function buildSummarySheet(report: RecapReport): XlsxSheetSpec {
 function buildDetailSheet(report: RecapReport): XlsxSheetSpec {
   const rows = report.serviceRows.map((row) =>
     serviceRowValues(row).map((value, index) => {
-      if (NUMBER_COLUMNS.has(index)) {
-        return numberCell(typeof value === 'number' ? value : null, MONEY_COLUMNS.has(index))
+      if (typeof value === 'number') {
+        return numberCell(value, MONEY_COLUMNS.has(index))
       }
       return textCell(value === null ? null : String(value))
     }),
