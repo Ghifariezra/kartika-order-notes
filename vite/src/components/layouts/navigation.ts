@@ -77,5 +77,5 @@ export function getNavigation(isDev: boolean): NavItem[] {
 }
 
 export function getPageSectionTitle(pathname: string, items: NavItem[]): string {
-  return items.find((item) => item.isActive(pathname))?.label ?? 'Workspace'
+  return items.find((item) => item.isActive(pathname))?.label ?? 'Masakan Kartika'
 }

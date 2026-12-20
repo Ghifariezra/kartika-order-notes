@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useDelayedFlag } from '@/lib/use-delayed-flag'
 import { useAuthStore } from './auth.store'
 
 const HIGHLIGHTS = [
@@ -125,14 +126,8 @@ export function SignInPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const showSlowServerNotice = useDelayedFlag(isSubmitting)
   const from = (location.state as { from?: string } | null)?.from ?? '/orders'
-
-  useEffect(() => () => clearAuthError(), [clearAuthError])
-
-  function resetSignInErrors() {
-    if (error) setError('')
-    if (sessionNotice) clearAuthError()
-  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -169,7 +164,7 @@ export function SignInPage() {
               id="sign-in-email"
               onChange={(event) => {
                 setEmail(event.target.value)
-                resetSignInErrors()
+                if (error) setError('')
               }}
               placeholder="nama@contoh.com"
               required
@@ -187,7 +182,7 @@ export function SignInPage() {
               id="sign-in-password"
               onChange={(event) => {
                 setPassword(event.target.value)
-                resetSignInErrors()
+                if (error) setError('')
               }}
               placeholder="Minimal 12 karakter"
               required
@@ -207,6 +202,15 @@ export function SignInPage() {
           >
             {isSubmitting ? 'Memproses...' : 'Masuk'}
           </Button>
+          {isSubmitting && showSlowServerNotice ? (
+            <p
+              aria-live="polite"
+              className="text-center text-xs text-muted-foreground"
+              role="status"
+            >
+              Server sedang menyala, mohon tunggu...
+            </p>
+          ) : null}
         </form>
       </div>
 
@@ -233,6 +237,7 @@ export function SignUpPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const showSlowServerNotice = useDelayedFlag(isSubmitting)
 
   useEffect(() => {
     clearAuthError()
@@ -358,6 +363,15 @@ export function SignUpPage() {
           >
             {isSubmitting ? 'Membuat akun...' : 'Daftar'}
           </Button>
+          {isSubmitting && showSlowServerNotice ? (
+            <p
+              aria-live="polite"
+              className="text-center text-xs text-muted-foreground"
+              role="status"
+            >
+              Server sedang menyala, mohon tunggu...
+            </p>
+          ) : null}
         </form>
       </div>
 

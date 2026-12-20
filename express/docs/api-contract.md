@@ -75,7 +75,7 @@ Tidak ada migrasi baru untuk MVP. Seluruh fitur (tempel chat → koreksi → sim
 
 `users` dan `auth_sessions`: lihat migrasi 005 dan 006.
 
-Aturan implementasi **[PROPOSED]**: setiap `UPDATE catering_orders` wajib menyertakan `updated_at = CURRENT_TIMESTAMP`.
+Aturan implementasi **[EXISTING]**: setiap `UPDATE catering_orders` wajib menyertakan `updated_at = CURRENT_TIMESTAMP`.
 
 ---
 
@@ -274,7 +274,7 @@ Express wajib memvalidasi balasan FastAPI dengan `parseChatResultSchema`; balasa
 
 ---
 
-## 4. Kontrak Internal Express ↔ FastAPI **[PROPOSED]**
+## 4. Kontrak Internal Express ↔ FastAPI **[EXISTING]**
 - Base URL: `AI_SERVICE_URL` (default `http://localhost:8000`) **[EXISTING di env.schema.ts]**.
 - Auth internal: header `X-Internal-Key: <AI_INTERNAL_KEY>` (harus sama dengan `INTERNAL_KEY` di `fastapi/.env`; tidak cocok → `401/403`). `AI_INTERNAL_KEY` wajib non-kosong di production.
 - `GET /health` → `{ "status": "ok" }` **[EXISTING]**
@@ -321,8 +321,8 @@ Express wajib memvalidasi balasan FastAPI dengan `parseChatResultSchema`; balasa
 | 404 | `ORDER_NOT_FOUND`, `ORDER_SERVICE_NOT_FOUND`, `USER_NOT_FOUND` | [EXISTING] |
 | 409 | `USER_EMAIL_EXISTS` | [EXISTING] |
 | 429 | `RATE_LIMITED` | [EXISTING] |
-| 429 | `AI_QUOTA_EXCEEDED` | [PROPOSED] |
-| 503 | `AI_SERVICE_UNAVAILABLE` | [PROPOSED] |
+| 429 | `AI_QUOTA_EXCEEDED` | [EXISTING] |
+| 503 | `AI_SERVICE_UNAVAILABLE` | [EXISTING] |
 
 ---
 

@@ -5,14 +5,22 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuthStore } from '@/features/auth/auth.store'
+import { useDelayedFlag } from '@/lib/use-delayed-flag'
 
 function SessionLoading() {
+  const showSlowServerNotice = useDelayedFlag(true)
+
   return (
     <main className="grid min-h-dvh place-items-center bg-background px-6">
       <div aria-label="Memeriksa sesi" className="w-full max-w-sm space-y-3" role="status">
         <Skeleton className="mx-auto h-9 w-9 rounded-xl" />
         <Skeleton className="mx-auto h-5 w-40" />
         <Skeleton className="h-24 w-full rounded-2xl" />
+        {showSlowServerNotice ? (
+          <p className="text-center text-xs text-muted-foreground">
+            Server sedang menyala, mohon tunggu...
+          </p>
+        ) : null}
       </div>
     </main>
   )
