@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import {
   type CateringOrder,
   type SourceChannel,
@@ -52,9 +52,12 @@ export function OrderEditSheet({
   const [fieldErrors, setFieldErrors] = useState<OrderEditErrors>({})
   const [submitError, setSubmitError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const wasOpenRef = useRef(false)
 
   useEffect(() => {
-    if (!open || !order) return
+    const justOpened = open && !wasOpenRef.current
+    wasOpenRef.current = open
+    if (!justOpened || !order) return
     setFieldErrors({})
     setSubmitError('')
     setEventLabel(order.event_label ?? '')

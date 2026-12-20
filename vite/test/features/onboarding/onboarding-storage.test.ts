@@ -2,11 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   getOnboardingStatus,
   ONBOARDING_STORAGE_PREFIX,
+  resetOnboardingMemoryFallback,
   setOnboardingStatus,
 } from '@/features/onboarding/onboarding-storage'
 
 afterEach(() => {
   vi.restoreAllMocks()
+  resetOnboardingMemoryFallback()
   localStorage.clear()
 })
 
@@ -23,7 +25,7 @@ describe('onboarding storage', () => {
     expect(getOnboardingStatus('u1')).toBeNull()
   })
 
-  it('storage errors do not throw', () => {
+  it('falls back to in-memory status when localStorage throws', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked')
     })
@@ -32,5 +34,7 @@ describe('onboarding storage', () => {
     })
     expect(getOnboardingStatus('u1')).toBeNull()
     expect(() => setOnboardingStatus('u1', 'skipped')).not.toThrow()
+    expect(getOnboardingStatus('u1')).toBe('skipped')
+    expect(getOnboardingStatus('u2')).toBeNull()
   })
 })

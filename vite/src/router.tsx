@@ -1,4 +1,4 @@
-import { createHashRouter, Link, Navigate } from 'react-router-dom'
+import { createHashRouter, Link, Navigate, type RouteObject } from 'react-router-dom'
 import { GuestOnlyRoute, ProtectedRoute } from '@/components/auth/protected-route'
 import { AppLayout } from '@/components/layouts/app-layout'
 import { Button } from '@/components/ui/button'
@@ -39,33 +39,47 @@ function NotFoundPage() {
   )
 }
 
-export const router = createHashRouter([
-  { path: '/', element: <HomeRedirect /> },
-  {
-    element: <GuestOnlyRoute />,
-    children: [
-      { path: '/auth/sign-in', element: <SignInPage /> },
-      { path: '/auth/sign-up', element: <SignUpPage /> },
-    ],
-  },
-  {
-    element: <ProtectedRoute />,
-    children: [
-      {
-        element: <AppLayout />,
-        children: [
-          { path: '/orders', element: <OrdersPage /> },
-          { path: '/orders/new', element: <OrderCreatePage /> },
-          { path: '/orders/:orderId/services', element: <OrderServicesPage /> },
-          { path: '/recap', element: <RecapPage /> },
-          { path: '/guide', element: <GuidePage /> },
-          { path: '/users', element: <UsersPage /> },
-          { path: '/users/new', element: <UserCreatePage /> },
-          { path: '/users/:userId', element: <UserDetailPage /> },
-        ],
-      },
-      { path: '/recap/report', element: <RecapReportPage /> },
-    ],
-  },
-  { path: '*', element: <NotFoundPage /> },
-])
+export function buildRoutes(isDev = import.meta.env.DEV): RouteObject[] {
+  const userRoutes: RouteObject[] = isDev
+    ? [
+        { path: '/users', element: <UsersPage /> },
+        { path: '/users/new', element: <UserCreatePage /> },
+        { path: '/users/:userId', element: <UserDetailPage /> },
+      ]
+    : [
+        { path: '/users', element: <Navigate to="/orders" replace /> },
+        { path: '/users/new', element: <Navigate to="/orders" replace /> },
+        { path: '/users/:userId', element: <Navigate to="/orders" replace /> },
+      ]
+
+  return [
+    { path: '/', element: <HomeRedirect /> },
+    {
+      element: <GuestOnlyRoute />,
+      children: [
+        { path: '/auth/sign-in', element: <SignInPage /> },
+        { path: '/auth/sign-up', element: <SignUpPage /> },
+      ],
+    },
+    {
+      element: <ProtectedRoute />,
+      children: [
+        {
+          element: <AppLayout />,
+          children: [
+            { path: '/orders', element: <OrdersPage /> },
+            { path: '/orders/new', element: <OrderCreatePage /> },
+            { path: '/orders/:orderId/services', element: <OrderServicesPage /> },
+            { path: '/recap', element: <RecapPage /> },
+            { path: '/guide', element: <GuidePage /> },
+            ...userRoutes,
+          ],
+        },
+        { path: '/recap/report', element: <RecapReportPage /> },
+      ],
+    },
+    { path: '*', element: <NotFoundPage /> },
+  ]
+}
+
+export const router = createHashRouter(buildRoutes())

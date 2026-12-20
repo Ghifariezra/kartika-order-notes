@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -39,6 +39,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
 })
 
@@ -50,6 +51,21 @@ describe('ProtectedRoute', () => {
 
     expect(screen.getByRole('status', { name: 'Memeriksa sesi' })).toBeInTheDocument()
     expect(screen.queryByText('Halaman orders')).not.toBeInTheDocument()
+  })
+
+  it('menampilkan keterangan server sedang menyala setelah loading > 3 detik', () => {
+    vi.useFakeTimers()
+    useAuthStore.setState({ status: 'loading' })
+
+    renderProtected()
+
+    expect(screen.queryByText('Server sedang menyala, mohon tunggu...')).not.toBeInTheDocument()
+
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+
+    expect(screen.getByText('Server sedang menyala, mohon tunggu...')).toBeInTheDocument()
   })
 
   it('render halaman anak kalau authenticated', () => {

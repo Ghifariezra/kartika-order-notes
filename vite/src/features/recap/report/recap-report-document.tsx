@@ -55,8 +55,6 @@ function BreakdownTable({
 }
 
 export function RecapReportDocument({ report }: { report: RecapReport }) {
-  const totalPortions = report.orderRows.reduce((sum, row) => sum + row.portions, 0)
-
   return (
     <article aria-label={`Laporan rekap ${report.periodLabel}`} className="recap-report">
       <header className="report-header">
@@ -161,7 +159,7 @@ export function RecapReportDocument({ report }: { report: RecapReport }) {
               <tfoot>
                 <tr>
                   <td colSpan={4}>Total</td>
-                  <td className="text-right tabular-nums">{formatNumber(totalPortions)}</td>
+                  <td className="text-right tabular-nums">{formatNumber(report.kpi.portions)}</td>
                   <td className="text-right whitespace-nowrap tabular-nums">
                     {formatRupiah(report.kpi.nominal, 'Rp 0')}
                   </td>

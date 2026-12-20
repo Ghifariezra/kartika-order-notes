@@ -92,4 +92,19 @@ describe('RecapReportPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Coba lagi' }))
     expect(await screen.findByText('Laporan Rekap Pesanan Bulanan')).toBeInTheDocument()
   })
+
+  it('uses server KPI portions in Total row even when order rows are truncated', async () => {
+    const truncatedResult = makeFilledRecapResult('2026-12')
+    truncatedResult.truncated = true
+    truncatedResult.recap.items[0].portions = 500
+    truncatedResult.recap.summary.portions = 500
+    vi.mocked(recapApi.getMonthlyRecap).mockResolvedValue(truncatedResult)
+
+    renderReport('/recap/report?month=2026-12')
+
+    const totalRow = (await screen.findByRole('cell', { name: 'Total' })).closest('tr')
+    expect(totalRow).not.toBeNull()
+    expect(totalRow).toHaveTextContent('500')
+    expect(totalRow).not.toHaveTextContent(/^Total50Rp/)
+  })
 })
