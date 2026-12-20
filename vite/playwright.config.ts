@@ -12,6 +12,8 @@ export default defineConfig({
   testDir: './e2e',
   // Pakai suffix .e2e.ts supaya Vitest (yang mencari *.test|spec.*) tidak ikut menjalankannya.
   testMatch: '**/*.e2e.ts',
+  // pwa.e2e.ts butuh build produksi; jalankan lewat `pnpm test:e2e:pwa`.
+  testIgnore: '**/pwa.e2e.ts',
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
@@ -22,6 +24,8 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${PORT}${BASE_PATH}`,
     trace: 'on-first-retry',
+    // Mock API memakai page.route; service worker tidak boleh ikut campur.
+    serviceWorkers: 'block',
     screenshot: 'only-on-failure',
   },
   projects: [

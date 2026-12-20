@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { AuthProvider } from '@/features/auth/auth-provider'
+import { PwaUpdater } from '@/features/pwa/pwa-updater'
 import App from './App.tsx'
 
 const rootElement = document.getElementById('root')
@@ -15,5 +16,6 @@ createRoot(rootElement).render(
     <AuthProvider>
       <App />
     </AuthProvider>
+    <PwaUpdater />
   </StrictMode>,
 )
