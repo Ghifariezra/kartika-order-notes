@@ -19,7 +19,7 @@ Desain pipeline dan kontrak output disesuaikan dengan `dataset_asah.csv` (518 ba
 1. **Multi-sesi & anti-tertukar**: Satu chat dapat menghasilkan banyak jadwal makan di `services[]`, selalu diurutkan `service_date ASC`, `pagi < siang < malam`.
 2. **Revisi di tengah chat**: Nilai revisi terbaru (mis. `"40 jadi 45"`) diambil sebagai nilai akhir.
 3. **Nilai perkiraan & waktu ambigu**: Perkiraan (`"sekitar 100an"`) atau jam ambigu (`"jam 3 sore"` / `15:00`) tetap ditandai di `uncertain_fields` (`meal_period: null`) agar pemilik memilih sendiri di form koreksi.
-4. **Tanpa perhitungan otomatis**: Jika `service_amount` atau `total_amount` tidak tertulis eksplisit di chat, AI mengembalikan `null` (tidak mengalikan `portion_count * unit_price` sendiri).
+4. **Tanpa perhitungan otomatis yang tidak didukung chat**: Jika `total_amount` tidak tertulis eksplisit di chat, nilainya `null` dan ditandai di `uncertain_fields`. `service_amount` hanya diisi `portion_count × unit_price` bila hasilnya cocok dengan total yang tertulis di chat (mis. 80 porsi × Rp35.000 = Total Rp2.800.000); selain itu tetap `null`.
 
 ---
 
@@ -66,7 +66,23 @@ Tiga pendekatan dibangun dan dibandingkan dengan metrik evaluasi tim Data Scienc
 
 **Alasan Pemilihan Model Terbaik:**
 - **OpenRouter LLM (`nvidia/nemotron-3.5-super-vl:free`)** dipilih sebagai model utama karena paling fleksibel menangani variasi bahasa percakapan WhatsApp/TikTok, revisi di tengah chat, dan pemisahan menu multi-sesi tanpa tertukar.
-- **TensorFlow Hybrid** dan **Rule-Based** menjadi *baseline* pembanding sekaligus bukti pendekatan ML lokal. Sesuai **Issue #15**, jika `OPENROUTER_API_KEY` kosong/tidak tersedia atau kuota habis (`ALLOW_RULE_FALLBACK=false`), endpoint mengembalikan `503 AI_SERVICE_UNAVAILABLE` atau `429 AI_QUOTA_EXCEEDED` agar frontend menampilkan tombol **Isi Formulir Secara Manual**.
+- **TensorFlow Hybrid** dan **Rule-Based** menjadi *baseline* pembanding sekaligus bukti pendekatan ML lokal, dan menjadi cadangan otomatis saat OpenRouter gagal jika `ALLOW_RULE_FALLBACK=true` (lihat **Bagian 6a**).
+
+---
+
+## 6a. Saat OpenRouter Gagal: `ALLOW_RULE_FALLBACK`
+
+Setiap kegagalan OpenRouter digolongkan berdasarkan **tipe exception / kode HTTP** dari OpenAI SDK (bukan dari isi teks pesan error):
+
+| Kondisi OpenRouter | `ALLOW_RULE_FALLBACK=true` (dipakai di Railway produksi) | `ALLOW_RULE_FALLBACK=false` |
+|---|---|---|
+| HTTP `429` (`RateLimitError`) — batas harian model gratis, batas per menit, atau provider gratis sedang penuh | `200`, draft dari TensorFlow Hybrid + warning **"Batas pemakaian OpenRouter tercapai; memakai model TensorFlow Hybrid."** | `429 AI_QUOTA_EXCEEDED` |
+| HTTP `402` — kredit akun OpenRouter tidak mencukupi | `200` + warning **"Kredit OpenRouter tidak mencukupi; memakai model TensorFlow Hybrid."** | `503 AI_SERVICE_UNAVAILABLE` |
+| Lainnya: `401/403` (API key salah), jaringan/timeout, `5xx`, respons kosong, output bukan JSON/skema, `OPENROUTER_API_KEY` kosong | `200` + warning **"Layanan OpenRouter tidak tersedia; memakai model TensorFlow Hybrid."** | `503 AI_SERVICE_UNAVAILABLE` |
+
+- Dengan `true`, pengguna tetap mendapat draft untuk dikoreksi; warning di atas menandakan draft **bukan** dari LLM. Jika model `.keras` tidak termuat (`/health` → `tf_model_loaded: false`), draft murni dari aturan regex (Rule-Based).
+- Dengan `false` (sesuai **Issue #15**), Express meneruskan `429`/`503` sehingga frontend menampilkan tombol **Isi Formulir Secara Manual**.
+- **Diagnosis di log Railway**: setiap kegagalan menulis satu baris `WARNING ... OpenRouter failure: {...}` berisi `error_class`, `status` HTTP, `error_message`/`error_code` dari OpenRouter, `provider` dan `upstream_error` (dari `error.metadata`), `model` (`OPENROUTER_MODEL`), serta header `retry-after` / `x-ratelimit-*` bila ada. Contoh: `error_message` berisi `free-models-per-day` berarti batas harian model gratis; `x-ratelimit-remaining: 0` dengan `retry-after` singkat berarti batas per menit; `provider` + `upstream_error` berarti provider gratis sedang penuh. Log **tidak pernah** memuat API key, `INTERNAL_KEY`, maupun teks chat (asli atau yang sudah disamarkan).
 
 ---
 
@@ -77,7 +93,7 @@ Tiga pendekatan dibangun dan dibandingkan dengan metrik evaluasi tim Data Scienc
 - **`POST /api/v1/parse-order-chat`** *(untuk Backend Express, wajib header `X-Internal-Key` jika `INTERNAL_KEY` diset)*
   - Request: `{ "raw_chat": "...", "reference_date": "2026-12-17", "source_channel_hint": "whatsapp" }`
   - Response `outcome`: `"parsed"` | `"empty_input"` | `"needs_clarification"` (saat `"empty_input"` atau `"needs_clarification"`, `draft` bernilai `null` dan `uncertain_fields` bernilai `[]`).
-  - Error: `401 INVALID_INTERNAL_KEY`, `422` (validasi request/tanggal), `429 AI_QUOTA_EXCEEDED`, `503 AI_SERVICE_UNAVAILABLE`.
+  - Error: `401 INVALID_INTERNAL_KEY`, `422` (validasi request/tanggal), dan hanya bila `ALLOW_RULE_FALLBACK=false`: `429 AI_QUOTA_EXCEEDED`, `503 AI_SERVICE_UNAVAILABLE` (lihat Bagian 6a).
 - **`POST /parse`** *(adapter evaluasi notebook Data Science)*
   - Request: `{ "text": "...", "reference_date": "2026-11-12" }`
   - Response: `{ "orders": [{ "tanggal", "jadwal_makan", "menu", "jumlah_porsi", "alamat", "nominal" }] }`.
@@ -97,6 +113,16 @@ pip install -r requirements.txt
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
+### Menjalankan Test
+
+Test (`tests/`) tidak memerlukan TensorFlow maupun koneksi internet (OpenRouter di-*mock*):
+
+```bash
+cd fastapi
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
 ### Deploy di Railway
 
 - **Root Directory:** `fastapi`
@@ -105,5 +131,6 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
   - `OPENROUTER_API_KEY`: API key OpenRouter
   - `OPENROUTER_MODEL`: `nvidia/nemotron-3.5-super-vl:free`
   - `INTERNAL_KEY`: samakan dengan `AI_INTERNAL_KEY` di backend Express
-  - `ALLOW_RULE_FALLBACK`: `false`
+  - `ALLOW_RULE_FALLBACK`: `true` (produksi saat ini: draft TensorFlow Hybrid saat OpenRouter gagal) atau `false` (kembalikan `429`/`503` agar pengguna mengisi formulir manual) — lihat Bagian 6a
   - `TF_CPP_MIN_LOG_LEVEL`: `2`
+- **Deploy**: Railway men-*deploy* dari dashboard (tidak ada GitHub Actions untuk `fastapi/`); perubahan baru aktif setelah di-*merge* ke branch yang dipantau Railway.
