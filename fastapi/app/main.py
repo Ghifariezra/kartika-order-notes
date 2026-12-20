@@ -18,6 +18,7 @@ import numpy as np
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
+import openai
 from openai import OpenAI
 from pydantic import BaseModel, Field, field_validator
 
@@ -77,8 +78,10 @@ _PHONE_LANDLINE_RE = re.compile(r"(?<!\d)(?:\(0\d{2,3}\)|0\d{2,3})[\s.\-]\d{3,4}
 _SPEAKER_HONORIFIC_RE = re.compile(
     r"(?m)^(\s*(?:Bu|Ibu|Pak|Bpk|Bapak|Kak|Mas|Mba|Mbak)\s+)([A-Za-z][A-Za-z'.-]*(?:\s+[A-Za-z][A-Za-z'.-]*)?)(\s*:)"
 )
+# "a.n."/"a/n" must contain a real "." or "/" between the letters; a bare "an" would match
+# the start of ordinary words such as "Antar", "Anak" or "Antara".
 _INLINE_CONTACT_RE = re.compile(
-    r"(?i)(\ba\.?\s*n\.?|\b(?:atas\s+nama|hubungi|kontak|cp|pic|nama\s+saya)\b)(\s*:?\s*)([A-Za-z][A-Za-z'.-]*(?:[ \t]+(?!yang|di|ke|utk|untuk|jam|tgl|tanggal|porsi|pax|orang|ya|pak|bu|kak|mau|pesan)[A-Za-z][A-Za-z'.-]*){0,2})"
+    r"(?i)(\ba\s*[./]\s*n\b\.?|\b(?:atas\s+nama|hubungi|kontak|cp|pic|nama\s+saya)\b)(\s*:?\s*)([A-Za-z][A-Za-z'.-]*(?:[ \t]+(?!yang|di|ke|utk|untuk|jam|tgl|tanggal|porsi|pax|orang|ya|pak|bu|kak|mau|pesan)[A-Za-z][A-Za-z'.-]*){0,2})"
 )
 # Self-introduction: "saya Budi Santoso" (capitalized name, avoiding verbs like "saya mau pesan")
 _SELF_INTRO_RE = re.compile(
@@ -167,6 +170,22 @@ def _safe_date(y: int, m: int, d: int) -> date | None:
         return None
 
 
+_TAG_AHEAD_RE = re.compile(r"\s*\[(?:\d{4}-\d{2}-\d{2}|\d{2}:\d{2})\]")
+
+
+def _already_tagged(m: re.Match[str]) -> bool:
+    """True when a match sits inside an inserted ``[...]`` tag or is already followed by one.
+
+    Later passes run on the output of earlier ones, so without this guard ``11 Januari 2027
+    [2027-01-11]`` gets ``01-11`` re-tagged as a numeric date and ``jam 11.30 [11:30]`` gets a
+    second ``[11:30]``.
+    """
+    s, start = m.string, m.start()
+    if s.rfind("[", 0, start) > s.rfind("]", 0, start):
+        return True
+    return _TAG_AHEAD_RE.match(s, m.end()) is not None
+
+
 def normalize_dates_and_times(text: str, ref: date) -> tuple[str, list[str], list[str]]:
     found_dates: list[str] = []
     found_times: list[str] = []
@@ -187,6 +206,8 @@ def normalize_dates_and_times(text: str, ref: date) -> tuple[str, list[str], lis
     out = _DATE_D_MONTH_RE.sub(_sub_d_month, text)
 
     def _sub_dmy_num(m: re.Match[str]) -> str:
+        if _already_tagged(m):
+            return m.group(0)
         day, month = int(m.group(1)), int(m.group(2))
         if m.group(3):
             yr = int(m.group(3))
@@ -252,6 +273,8 @@ def normalize_dates_and_times(text: str, ref: date) -> tuple[str, list[str], lis
     out = _TIME_EXPLICIT_RE.sub(_sub_time_explicit, out)
 
     def _sub_time_dot(m: re.Match[str]) -> str:
+        if _already_tagged(m):
+            return m.group(0)
         h, mn = int(m.group(1)), int(m.group(2))
         if h > 23 or mn > 59:
             return m.group(0)
@@ -444,6 +467,21 @@ def finalize_parse_response(
         if not svc.portion_count:
             _mark(f"services[{i}].portion_count", f"Jumlah porsi jadwal ke-{i + 1} belum jelas.")
 
+    # service_amount = portion_count × unit_price, but only when the result is backed by the chat:
+    # every service amount is then known and they add up to the total written in the chat. Otherwise
+    # it stays null (the AI never invents nominal values that were not written).
+    if draft.total_amount is not None:
+        amounts = [
+            svc.service_amount if svc.service_amount is not None
+            else (svc.portion_count * svc.unit_price if svc.portion_count and svc.unit_price is not None else None)
+            for svc in draft.services
+        ]
+        if all(a is not None for a in amounts) and sum(a for a in amounts if a is not None) == draft.total_amount:
+            for svc, amount in zip(draft.services, amounts):
+                svc.service_amount = amount
+    if draft.total_amount is None:
+        _mark("total_amount", "Total nominal belum disebutkan di chat, mohon isi manual.")
+
     return ParseOrderChatResponse(outcome="parsed", uncertain_fields=uncertain, warnings=warnings, draft=draft)
 
 
@@ -480,14 +518,42 @@ _UNIT_PRICE_RE = re.compile(
     r"(?i)(?:rp\.?\s*)?(\d+(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(rb|ribu|k|jt|juta)?\s*(?:/|\s*per\s*)(?:porsi|pax|kotak|box|org|orang)\b"
 )
 _TOTAL_AMOUNT_RE = re.compile(
-    r"(?i)\b(?:total(?:\s+harga|\s+nominal|\s+bayar)?|semua(?:nya)?|jadi(?:nya)?)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(rb|ribu|k|jt|juta)?\b"
+    r"(?i)\b(?:total(?:\s+harga|\s+nominal|\s+bayar)?|semua(?:nya)?|jadi(?:nya)?)\s*:?\s*(?:rp\.?\s*)?(\d+(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(rb|ribu|k|jt|juta)?\b"
+    r"(?!\s*(?:porsi|pax|orang|org|kotak|box|dus|bungkus|bks|peserta|tamu)\b)"
 )
 _ADDRESS_RE = re.compile(r"(?im)(?:alamat(?:\s+pengiriman)?|lokasi|kirim\s+ke|antar\s+ke|diantar\s+ke)\s*:?\s*([^\n]+)")
-_JL_ADDRESS_RE = re.compile(r"(?im)\b((?:Gedung|Aula|Masjid|Sekolah|Kantor|Hotel|Jl\.|Jalan)\s+[^\n,.;]{3,120}(?:,\s*[^\n.;]{2,80})*)")
+# Abbreviations whose "." is part of the address, not the end of the sentence.
+_ADDRESS_ABBR = r"\b(?:jl|jln|no|gg|kav|blk|kec|kel|kab|kota|rt|rw)\."
+_JL_ADDRESS_RE = re.compile(
+    r"(?im)\b((?:Gedung|Aula|Masjid|Sekolah|Kantor|Hotel|Jl\.|Jln\.|Jalan)\s+(?:" + _ADDRESS_ABBR + r"|[^\n.;]){3,300})"
+)
 _EVENT_RE = re.compile(r"(?im)\b(?:acara|event|untuk\s+acara|buat\s+acara)\s*:?\s*([A-Za-z0-9 \t/-]{3,60})")
-_MENU_LINE_RE = re.compile(r"(?im)(?:menu(?:\s+nya)?|isinya|lauk(?:\s+nya)?|daftar\s+menu)\s*:?\s*([^\n]+)")
-_ITEM_QTY_RE = re.compile(r"(?i)^(\d+(?:[.,]\d{1,2})?)\s*(porsi|pax|ekor|kg|gr|gram|buah|pcs|loyang|nampan|box|dus)\s+(.+)$")
-_MENU_SEPARATORS = re.compile(r"\s*(?:\||,|\+|dan)\s*")
+_EVENT_TRAILING_PARTICLES_RE = re.compile(r"(?i)(?:\s+(?:ya|yaa|yah|kak|ka|nih|dong|deh|sih|pak|bu|mas|mbak|ok|oke))+\s*$")
+# Inline menu mention ("menu: nasi, ayam", "menunya nasi kuning"). "isinya"/"lauk" only count
+# as a header when followed by a colon, so "sambal dipisah dari lauk." is not a menu.
+_MENU_LINE_RE = re.compile(
+    r"(?im)(?:(?:menu(?:\s*nya)?|daftar\s+menu)\s*:?\s*|(?:isinya|lauk(?:\s*nya)?)\s*:\s*)([^\n]+)"
+)
+# Menu header at the start of a line, e.g. "Menu per kotak:", "1. Menu Sabtu Siang paket 30rb",
+# "Pelanggan: Menu Prasmanan". The list items follow on bullet/numbered lines.
+_MENU_HEADER_RE = re.compile(
+    r"(?i)^(?:[A-Za-z][A-Za-z .'\[\]_-]{0,30}:\s*)?(?:\d{1,2}[.)]\s*)?(?:daftar\s+)?(?:menu(?:\s*nya)?|isi(?:\s*nya)?|lauk(?:\s*nya)?)\b(?P<rest>.*)$"
+)
+_BULLET_RE = re.compile(r"^\s*(?:[-•*·]|\d{1,2}[.)])\s+(?P<item>\S.*)$")
+_QTY_UNITS = (
+    r"porsi|pax|ekor|kg|gr|gram|buah|bh|pcs|potong|ptg|cup|gelas|botol|btl|kotak|box|dus|bungkus|bks"
+    r"|loyang|nampan|liter|ltr|lembar|biji|tusuk|mangkok|piring|pack|paket"
+)
+_ITEM_QTY_RE = re.compile(r"(?i)^(\d+(?:[.,]\d{1,2})?)\s*(" + _QTY_UNITS + r")\s+(.+)$")
+_ITEM_TRAILING_QTY_RE = re.compile(r"(?i)^(.+?)\s+(\d+(?:[.,]\d{1,2})?)\s*(" + _QTY_UNITS + r")\.?$")
+_MENU_SEPARATORS = re.compile(r"\s*(?:\||,|\+|\bdan\b)\s*")
+_NOTE_LINE_RE = re.compile(r"(?im)^[ \t]*catatan(?:[ \t]+(?P<kind>[A-Za-z]+))?[ \t]*:[ \t]*(?P<text>\S[^\n]*)$")
+_KITCHEN_NOTE_KINDS = {"dapur", "kitchen", "masak", "koki"}
+_CATATAN_LINE_RE = re.compile(r"(?i)^\s*catatan\b")
+_LABELLED_PORTION_RE = re.compile(
+    r"(?i)\b(?:jumlah|jml|total)(?:\s+(?P<label_unit>porsi|pax|orang|org|peserta|tamu|kotak|box))?\s*:?\s*"
+    r"(?P<n>\d{1,6})(?:an)?(?:\s*(?P<unit>porsi|pax|orang|org|kotak|box|dus|bungkus|bks)\b)?"
+)
 
 
 def _parse_rupiah(num_str: str, unit: str | None) -> int | None:
@@ -504,28 +570,93 @@ def _parse_rupiah(num_str: str, unit: str | None) -> int | None:
         return None
 
 
+_NORMALIZED_TAG_RE = re.compile(r"\s*\[(?:\d{4}-\d{2}-\d{2}|\d{2}:\d{2})\]")
+
+
+def _strip_tags(text: str) -> str:
+    return _NORMALIZED_TAG_RE.sub("", text)
+
+
+def _menu_header_lists(text: str) -> list[str]:
+    """Item lists under a "Menu…" header: the inline part after its colon plus following bullets."""
+    lists: list[str] = []
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        hm = _MENU_HEADER_RE.match(line.strip())
+        if not hm:
+            continue
+        found: list[str] = []
+        inline = re.match(r"^[^:\[]*:\s*(.*)$", hm.group("rest"))
+        if inline and inline.group(1).strip():
+            found.append(inline.group(1).strip())
+        for nxt in lines[i + 1:]:
+            bm = _BULLET_RE.match(nxt)
+            if not bm:
+                break
+            found.append(bm.group("item").strip())
+        lists.extend(found)
+    return lists
+
+
+def _parse_menu_part(part: str) -> tuple[str, float | None, str | None]:
+    qm = _ITEM_QTY_RE.match(part)
+    if qm:
+        return qm.group(3).strip(), round(float(qm.group(1).replace(",", ".")), 2), qm.group(2).lower()
+    tm = _ITEM_TRAILING_QTY_RE.match(part)
+    if tm:
+        return tm.group(1).strip(), round(float(tm.group(2).replace(",", ".")), 2), tm.group(3).lower()
+    return part, None, None
+
+
 def _extract_menu_items(text: str) -> list[DraftMenuItem]:
-    candidates = [m.group(1).strip() for m in _MENU_LINE_RE.finditer(text)]
+    text = "\n".join(ln for ln in text.splitlines() if not _CATATAN_LINE_RE.match(ln))
+    candidates = _menu_header_lists(text)
+    if not candidates:
+        candidates = [m.group(1).strip() for m in _MENU_LINE_RE.finditer(text)]
     if not candidates:
         candidates = [ln.strip() for ln in text.splitlines() if "|" in ln and len(ln.split("|")) >= 2]
     items: list[DraftMenuItem] = []
     seen: set[str] = set()
     for raw_list in candidates:
+        raw_list = _strip_tags(raw_list)
         raw_list = re.split(r"(?i)\b(?:jam|pukul|tgl|tanggal|rp\.?|total|alamat)\b", raw_list)[0].strip()
         for part in [p.strip(" .;-") for p in _MENU_SEPARATORS.split(raw_list) if p.strip(" .;-")]:
             if len(part) < 2 or len(part) > 180:
                 continue
-            qty, qty_unit, name = None, None, part
-            qm = _ITEM_QTY_RE.match(part)
-            if qm:
-                qty = round(float(qm.group(1).replace(",", ".")), 2)
-                qty_unit = qm.group(2).lower()
-                name = qm.group(3).strip()
+            name, qty, qty_unit = _parse_menu_part(part)
+            if not name:
+                continue
             name = "Nasi putih" if name.lower() == "nasi" else name[0].upper() + name[1:]
             if name.lower() not in seen:
                 seen.add(name.lower())
                 items.append(DraftMenuItem(item_name=name[:180], quantity=qty, quantity_unit=qty_unit, sort_order=len(items) + 1))
     return items
+
+
+def _extract_portion(text: str) -> tuple[int | None, bool, list[int]]:
+    """Return (portion_count, is_approximate, distinct candidate values).
+
+    Preference: a labelled count ("Jumlah: 80 porsi", "Jumlah Pax 40", "Total porsi 80"), then counts on
+    ordinary lines, then counts on bullet/numbered lines (usually per-item quantities). "Catatan …"
+    lines never count, so "Catatan dapur: 10 porsi tidak pedas" cannot override the order size.
+    """
+    lines = [ln for ln in text.splitlines() if not _CATATAN_LINE_RE.match(ln)]
+    labelled: list[tuple[int, bool]] = []
+    plain: list[tuple[int, bool]] = []
+    bullet: list[tuple[int, bool]] = []
+    for ln in lines:
+        for lm in _LABELLED_PORTION_RE.finditer(ln):
+            if lm.group("label_unit") or lm.group("unit"):
+                labelled.append((int(lm.group("n")), re.search(r"(?i)\d+an\b", lm.group(0)) is not None))
+        bucket = bullet if _BULLET_RE.match(ln) else plain
+        for pm in _PORTION_RE.finditer(ln):
+            bucket.append((int(pm.group(2)), bool(pm.group(1)) or "an " in pm.group(0).lower()))
+    tier = [c for c in (labelled or plain or bullet) if 1 <= c[0] <= 2147483647]
+    if not tier:
+        return None, False, []
+    value, approx = tier[-1]
+    distinct = sorted({v for v, _ in tier})
+    return value, approx, distinct
 
 
 def _split_sessions(normalized_text: str) -> list[str]:
@@ -555,15 +686,31 @@ def parse_with_rules(prep: PreprocessResult, *, source_channel_hint: SourceChann
     addr_m = _ADDRESS_RE.search(prep.sanitized_text) or _JL_ADDRESS_RE.search(prep.sanitized_text)
     delivery_address = (addr_m.group(1).strip(" .")[:500] or None) if addr_m else None
     ev_m = _EVENT_RE.search(prep.sanitized_text)
-    event_label = (ev_m.group(1).strip(" .,\n")[:160] or None) if ev_m else None
+    event_label = None
+    if ev_m:
+        event_label = _EVENT_TRAILING_PARTICLES_RE.sub("", ev_m.group(1).strip(" .,\n")).strip(" .,")[:160] or None
     tot_m = _TOTAL_AMOUNT_RE.search(prep.sanitized_text)
     total_amount = _parse_rupiah(tot_m.group(1), tot_m.group(2)) if tot_m else None
+    order_notes = [
+        nm.group("text").strip().rstrip(" .")
+        for nm in _NOTE_LINE_RE.finditer(prep.sanitized_text)
+        if (nm.group("kind") or "").lower() not in _KITCHEN_NOTE_KINDS
+    ]
+    notes = "; ".join(n for n in order_notes if n)[:2000] or None
 
     blocks = _split_sessions(prep.normalized_text) or [prep.normalized_text]
     default_date = prep.normalized_dates[0] if len(prep.normalized_dates) == 1 else None
     services = []
 
-    for idx, block in enumerate(blocks):
+    for idx, full_block in enumerate(blocks):
+        kitchen_notes = [
+            _strip_tags(nm.group("text")).strip().rstrip(" .")
+            for nm in _NOTE_LINE_RE.finditer(full_block)
+            if (nm.group("kind") or "").lower() in _KITCHEN_NOTE_KINDS
+        ]
+        service_notes = "; ".join(n for n in kitchen_notes if n)[:2000] or None
+        # Notes are free text for the kitchen/owner: never read order fields out of them.
+        block = "\n".join(ln for ln in full_block.splitlines() if not _CATATAN_LINE_RE.match(ln))
         dm = _ISO_DATE_TAG_RE.search(block)
         svc_date = dm.group(1) if dm else default_date
         tm = _HHMM_TAG_RE.search(block)
@@ -573,12 +720,13 @@ def parse_with_rules(prep: PreprocessResult, *, source_channel_hint: SourceChann
         if meal_period is None and _SORE_RE.search(block):
             extra_warnings.append(f"Waktu sore pada jadwal ke-{idx + 1} ambigu (siang/malam).")
 
-        portion_count, is_approx = None, False
-        for pm in _PORTION_RE.finditer(block):
-            val = int(pm.group(2))
-            if 1 <= val <= 2147483647:
-                portion_count = val
-                is_approx = bool(pm.group(1)) or "an " in pm.group(0).lower()
+        portion_count, is_approx, portion_values = _extract_portion(block)
+        if len(portion_values) > 1:
+            extra_uncertain.append(f"services[{idx}].portion_count")
+            extra_warnings.append(
+                f"Jumlah porsi jadwal ke-{idx + 1} disebut lebih dari satu nilai "
+                f"({', '.join(str(v) for v in portion_values)}); mohon verifikasi."
+            )
         if portion_count is None:
             am = _APPROX_PORTION_RE.search(block)
             if am:
@@ -599,10 +747,13 @@ def parse_with_rules(prep: PreprocessResult, *, source_channel_hint: SourceChann
             services.append(DraftOrderService(
                 service_date=svc_date, meal_period=meal_period, ready_time=ready_time,  # type: ignore[arg-type]
                 portion_count=portion_count, serving_style=serving_style,  # type: ignore[arg-type]
-                package_name=package_name, unit_price=unit_price, menu_items=menu_items,
+                package_name=package_name, unit_price=unit_price, notes=service_notes, menu_items=menu_items,
             ))
 
-    draft = DraftOrder(event_label=event_label, source_channel=source_channel_hint, delivery_address=delivery_address, total_amount=total_amount, services=services)
+    draft = DraftOrder(
+        event_label=event_label, source_channel=source_channel_hint, delivery_address=delivery_address,
+        total_amount=total_amount, notes=notes, services=services,
+    )
     return finalize_parse_response(draft, source_channel_hint=source_channel_hint, extra_uncertain=extra_uncertain, extra_warnings=extra_warnings)
 
 
@@ -633,16 +784,93 @@ def parse_with_tf_hybrid(prep: PreprocessResult, *, source_channel_hint: SourceC
                     changed = True
                     res.warnings.append(f"Jadwal makan ke-{i + 1} diprediksi model TensorFlow ({pred_meal}), mohon verifikasi.")
         if changed:
-            res = finalize_parse_response(res.draft, source_channel_hint=source_channel_hint, extra_warnings=res.warnings)
+            res = finalize_parse_response(
+                res.draft,
+                source_channel_hint=source_channel_hint,
+                extra_uncertain=res.uncertain_fields,
+                extra_warnings=res.warnings,
+            )
     return res
 
 
 class AiQuotaExceededError(Exception):
-    pass
+    """OpenRouter answered HTTP 429 (daily free-tier limit, per-minute limit or provider congestion)."""
 
 
 class AiServiceUnavailableError(Exception):
-    pass
+    """Any other OpenRouter failure (auth, network, 5xx, empty or invalid output, missing API key)."""
+
+
+class AiCreditsExhaustedError(AiServiceUnavailableError):
+    """OpenRouter answered HTTP 402: the account has insufficient credits."""
+
+
+_RATE_LIMIT_HEADERS = ("retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset")
+_LOG_TEXT_LIMIT = 300
+
+
+def _log_safe(value: object) -> str | None:
+    """Short, secret-free string for logs. Never pass chat text (raw or masked) here."""
+    if value is None:
+        return None
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+    for secret in (OPENROUTER_API_KEY, INTERNAL_KEY):
+        if secret:
+            text = text.replace(secret, "***")
+    return text[:_LOG_TEXT_LIMIT]
+
+
+def _openrouter_error_body(body: object) -> dict:
+    """Pull OpenRouter's ``error.message`` / ``error.code`` / ``error.metadata`` out of a response body."""
+    if not isinstance(body, dict):
+        return {}
+    err = body.get("error", body)
+    if not isinstance(err, dict):
+        return {}
+    details: dict = {"error_message": _log_safe(err.get("message")), "error_code": err.get("code")}
+    metadata = err.get("metadata")
+    if isinstance(metadata, dict):
+        details["provider"] = _log_safe(metadata.get("provider_name"))
+        details["upstream_error"] = _log_safe(metadata.get("raw"))
+    return details
+
+
+def _log_openrouter_failure(reason: str, *, exc: BaseException | None = None, body: object = None) -> None:
+    """One WARNING line per OpenRouter failure so Railway logs show *why* the fallback ran.
+
+    Logs exception class, HTTP status, OpenRouter's error message / provider / upstream error,
+    the configured model and rate-limit headers. Never logs the API key, the internal key or chat text.
+    """
+    details: dict = {"reason": reason, "model": OPENROUTER_MODEL}
+    if exc is not None:
+        details["error_class"] = type(exc).__name__
+        details["status"] = getattr(exc, "status_code", None)
+        if isinstance(exc, openai.APIStatusError):
+            details.update(_openrouter_error_body(exc.body))
+            if isinstance(exc.body, str):  # non-JSON error page
+                details["error_message"] = _log_safe(exc.body)
+            headers = exc.response.headers
+            rate = {h: headers.get(h) for h in _RATE_LIMIT_HEADERS if headers.get(h) is not None}
+            if rate:
+                details["rate_limit_headers"] = rate
+        else:
+            details["error_message"] = _log_safe(str(exc))
+    if body is not None:
+        details.update(_openrouter_error_body(body))
+    logger.warning("OpenRouter failure: %s", json.dumps({k: v for k, v in details.items() if v is not None}, ensure_ascii=False))
+
+
+def _classify_openrouter_exception(exc: Exception) -> Exception:
+    """Map an OpenAI SDK exception to the service's error types by type/HTTP status, never by message text."""
+    status_code = exc.status_code if isinstance(exc, openai.APIStatusError) else None
+    if isinstance(exc, openai.RateLimitError) or status_code == 429:
+        return AiQuotaExceededError("Batas pemakaian OpenRouter tercapai (HTTP 429).")
+    if status_code == 402:
+        return AiCreditsExhaustedError("Kredit OpenRouter tidak mencukupi (HTTP 402).")
+    if status_code in (401, 403):
+        return AiServiceUnavailableError(f"OpenRouter menolak kredensial (HTTP {status_code}).")
+    suffix = f" (HTTP {status_code})" if status_code else ""
+    return AiServiceUnavailableError(f"OpenRouter tidak dapat dihubungi: {type(exc).__name__}{suffix}.")
 
 
 _SYSTEM_PROMPT = """Kamu adalah asisten ekstraksi data pesanan katering untuk UMKM "Masakan Kartika".
@@ -742,6 +970,7 @@ def parse_with_openrouter(prep: PreprocessResult, *, source_channel_hint: Source
     if not prep.normalized_text.strip():
         return ParseOrderChatResponse(outcome="empty_input", warnings=["Teks chat kosong."], draft=None)
     if not OPENROUTER_API_KEY:
+        _log_openrouter_failure("OPENROUTER_API_KEY is not configured")
         raise AiServiceUnavailableError("OPENROUTER_API_KEY belum dikonfigurasi.")
 
     client = OpenAI(
@@ -762,19 +991,27 @@ def parse_with_openrouter(prep: PreprocessResult, *, source_channel_hint: Source
             messages=[{"role": "system", "content": _SYSTEM_PROMPT}, {"role": "user", "content": user_prompt}],
         )
     except Exception as exc:
-        msg = str(exc).lower()
-        if "429" in msg or "rate" in msg or "quota" in msg:
-            raise AiQuotaExceededError("Kuota/rate-limit OpenRouter tercapai.") from exc
-        raise AiServiceUnavailableError(f"OpenRouter error: {type(exc).__name__}: {exc}") from exc
+        _log_openrouter_failure("chat.completions.create raised", exc=exc)
+        raise _classify_openrouter_exception(exc) from exc
 
     content = resp.choices[0].message.content if resp.choices else None
     if not content:
+        # OpenRouter can answer HTTP 200 with {"error": {...}} instead of choices (e.g. upstream 429).
+        error_body = {"error": (getattr(resp, "model_extra", None) or {}).get("error")}
+        _log_openrouter_failure("empty completion", body=error_body)
+        code = error_body["error"].get("code") if isinstance(error_body["error"], dict) else None
+        if code == 429:
+            raise AiQuotaExceededError("Batas pemakaian OpenRouter tercapai (HTTP 429).")
+        if code == 402:
+            raise AiCreditsExhaustedError("Kredit OpenRouter tidak mencukupi (HTTP 402).")
         raise AiServiceUnavailableError("Respons kosong dari OpenRouter.")
 
     try:
         data = _extract_json_object(content)
     except Exception as exc:
-        raise AiServiceUnavailableError(f"Output OpenRouter bukan JSON valid: {exc}") from exc
+        # Log only the exception class: its message or the model output may quote chat text.
+        _log_openrouter_failure(f"completion is not valid JSON ({type(exc).__name__})")
+        raise AiServiceUnavailableError(f"Output OpenRouter bukan JSON valid ({type(exc).__name__}).") from exc
 
     try:
         services = []
@@ -823,7 +1060,9 @@ def parse_with_openrouter(prep: PreprocessResult, *, source_channel_hint: Source
             services=services,
         )
     except Exception as exc:
-        raise AiServiceUnavailableError(f"Output model AI tidak memenuhi skema: {exc}") from exc
+        # Validation messages echo the offending (chat-derived) values: keep them out of logs/responses.
+        _log_openrouter_failure(f"completion does not match the draft schema ({type(exc).__name__})")
+        raise AiServiceUnavailableError(f"Output model AI tidak memenuhi skema ({type(exc).__name__}).") from exc
 
     raw_uncertain = data.get("uncertain_fields")
     raw_warnings = data.get("warnings")
@@ -888,14 +1127,23 @@ def _run_pipeline(
     if mode == "tf_hybrid":
         return parse_with_tf_hybrid(prep, source_channel_hint=source_channel_hint)
 
+    # Each OpenRouter failure was already logged (class, HTTP status, provider error, model,
+    # rate-limit headers) inside parse_with_openrouter before we fall back here.
     try:
         return parse_with_openrouter(prep, source_channel_hint=source_channel_hint)
     except AiQuotaExceededError as exc:
         if ALLOW_RULE_FALLBACK:
             res = parse_with_tf_hybrid(prep, source_channel_hint=source_channel_hint)
-            res.warnings.append("Kuota OpenRouter penuh; memakai model TensorFlow Hybrid.")
+            res.warnings.append("Batas pemakaian OpenRouter tercapai; memakai model TensorFlow Hybrid.")
             return res
         raise HTTPException(status_code=429, detail={"code": "AI_QUOTA_EXCEEDED", "message": str(exc)}) from exc
+    except AiCreditsExhaustedError as exc:
+        if ALLOW_RULE_FALLBACK:
+            res = parse_with_tf_hybrid(prep, source_channel_hint=source_channel_hint)
+            res.warnings.append("Kredit OpenRouter tidak mencukupi; memakai model TensorFlow Hybrid.")
+            return res
+        # Express only knows 429/503: insufficient credits is "service unavailable" for the app.
+        raise HTTPException(status_code=503, detail={"code": "AI_SERVICE_UNAVAILABLE", "message": str(exc)}) from exc
     except AiServiceUnavailableError as exc:
         if ALLOW_RULE_FALLBACK:
             res = parse_with_tf_hybrid(prep, source_channel_hint=source_channel_hint)
