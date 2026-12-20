@@ -3,6 +3,7 @@ import { UnauthorizedError } from "@/errors/http-error.js";
 import {
     createCateringOrderSchema,
     listCateringOrdersQuerySchema,
+    updateCateringOrderSchema,
 } from "@/schemas/services/orders/catering-orders.schema.js";
 import { orderIdParamsSchema } from "@/schemas/services/orders/shared.schema.js";
 import type { AuthenticatedPrincipal } from "@/services/auth.service.js";
@@ -46,5 +47,20 @@ export class CateringOrdersController {
         const { orderId } = parseRequest(orderIdParamsSchema, request.params);
         const data = await this.service.getById(orderId, principal.user.id);
         sendSuccess(response, 200, data);
+    };
+
+    readonly update = async (request: Request, response: Response): Promise<void> => {
+        const principal = requirePrincipal(response);
+        const { orderId } = parseRequest(orderIdParamsSchema, request.params);
+        const input = parseRequest(updateCateringOrderSchema, request.body);
+        const data = await this.service.update(orderId, input, principal.user.id);
+        sendSuccess(response, 200, data);
+    };
+
+    readonly delete = async (request: Request, response: Response): Promise<void> => {
+        const principal = requirePrincipal(response);
+        const { orderId } = parseRequest(orderIdParamsSchema, request.params);
+        await this.service.delete(orderId, principal.user.id);
+        sendSuccess(response, 200, { id: orderId, deleted: true });
     };
 }

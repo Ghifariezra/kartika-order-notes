@@ -9,6 +9,7 @@ import type {
     CateringOrderRow,
     CreateCateringOrderInput,
     ListCateringOrdersQuery,
+    UpdateCateringOrderInput,
 } from "@/schemas/services/orders/catering-orders.schema.js";
 import { escapeLike } from "@/utils/escape-like.js";
 import { createPaginationMeta, type PaginationMeta } from "@/utils/pagination.js";
@@ -29,6 +30,14 @@ export interface CateringOrdersRepository {
     findById(orderId: string, ownerId: string): Promise<CateringOrderRecord | null>;
     /** Menyimpan header + services + menu_items dalam satu transaksi; gagal sebagian = rollback total. */
     create(input: CreateCateringOrderInput, ownerId: string): Promise<CateringOrderRecord>;
+    /** Memperbarui kolom header pesanan milik owner; mengembalikan null jika tidak ada / bukan miliknya. */
+    update(
+        orderId: string,
+        ownerId: string,
+        input: UpdateCateringOrderInput,
+    ): Promise<CateringOrderRecord | null>;
+    /** Menghapus pesanan milik owner (cascade ke services & menu_items); false jika tidak ada / bukan miliknya. */
+    delete(orderId: string, ownerId: string): Promise<boolean>;
 }
 
 const ORDER_SELECT = `
@@ -242,5 +251,57 @@ export class PgCateringOrdersRepository implements CateringOrdersRepository {
         const created = await this.findById(orderId, ownerId);
         if (!created) throw new Error("Pesanan berhasil dibuat tetapi tidak dapat dibaca kembali");
         return created;
+    }
+
+    async update(
+        orderId: string,
+        ownerId: string,
+        input: UpdateCateringOrderInput,
+    ): Promise<CateringOrderRecord | null> {
+        const sets: string[] = [];
+        const params: unknown[] = [];
+
+        const pushField = (column: string, value: unknown) => {
+            if (value !== undefined) {
+                params.push(value);
+                sets.push(`${column} = $${params.length}`);
+            }
+        };
+
+        pushField("event_label", input.event_label);
+        pushField("source_channel", input.source_channel);
+        pushField("delivery_address", input.delivery_address);
+        pushField("total_amount", input.total_amount);
+        pushField("notes", input.notes);
+
+        if (sets.length === 0) {
+            return this.findById(orderId, ownerId);
+        }
+
+        sets.push("updated_at = NOW()");
+        params.push(orderId, ownerId);
+        const idPlaceholder = params.length - 1;
+        const ownerPlaceholder = params.length;
+
+        const result = await this.database.query<{ id: string }>(
+            `UPDATE catering_orders
+             SET ${sets.join(", ")}
+             WHERE id = $${idPlaceholder} AND user_id = $${ownerPlaceholder}
+             RETURNING id`,
+            params,
+        );
+        if (!result.rows[0]) return null;
+
+        return this.findById(orderId, ownerId);
+    }
+
+    async delete(orderId: string, ownerId: string): Promise<boolean> {
+        const result = await this.database.query<{ id: string }>(
+            `DELETE FROM catering_orders
+             WHERE id = $1 AND user_id = $2
+             RETURNING id`,
+            [orderId, ownerId],
+        );
+        return (result.rowCount ?? 0) > 0;
     }
 }
