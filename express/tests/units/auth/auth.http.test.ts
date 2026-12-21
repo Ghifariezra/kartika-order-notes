@@ -24,7 +24,7 @@ describe("Auth HTTP API", () => {
             token_type: "Bearer",
             session_type: "cookie",
         });
-        expect(response.body.data).not.to.have.property("access_token");
+        expect(response.body.data).to.have.property("access_token");
         const setCookies = getSetCookieHeaders(response.headers["set-cookie"]);
         expect(
             setCookies?.some(
@@ -61,7 +61,7 @@ describe("Auth HTTP API", () => {
         expect(response.status).to.equal(200);
         expect(response.body.data.token_type).to.equal("Bearer");
         expect(response.body.data.session_type).to.equal("cookie");
-        expect(response.body.data).not.to.have.property("access_token");
+        expect(response.body.data).to.have.property("access_token");
         expect(context.calls).to.deep.equal([
             {
                 method: "signIn",

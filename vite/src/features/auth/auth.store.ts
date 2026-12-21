@@ -10,6 +10,7 @@ import {
   type SignUpInput,
 } from '@/api/auth'
 import { ApiRequestError, setUnauthorizedHandler } from '@/api/client'
+import { setAccessToken } from '@/lib/auth-token'
 
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'error'
 export type AuthErrorSource = 'init' | 'expired' | 'submit' | null
@@ -102,6 +103,7 @@ export const useAuthStore = create<AuthState>((set) => ({
 
     try {
       const session = await requestSignIn(input)
+      if (session.access_token) setAccessToken(session.access_token)
       set(applySession(session))
     } catch (error) {
       set({ error: getErrorMessage(error), errorSource: 'submit' })
@@ -114,6 +116,7 @@ export const useAuthStore = create<AuthState>((set) => ({
 
     try {
       const session = await requestSignUp(input)
+      if (session.access_token) setAccessToken(session.access_token)
       set(applySession(session))
     } catch (error) {
       set({ error: getErrorMessage(error), errorSource: 'submit' })
@@ -124,9 +127,11 @@ export const useAuthStore = create<AuthState>((set) => ({
   signOut: async () => {
     try {
       await requestSignOut()
+      setAccessToken(null)
       set(clearSession())
     } catch (error) {
       if (isUnauthorized(error)) {
+        setAccessToken(null)
         set(clearSession())
         return
       }

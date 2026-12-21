@@ -8,6 +8,7 @@ export interface AuthUser {
 
 export interface AuthSession {
   user: AuthUser
+  access_token?: string
   token_type: 'Bearer'
   session_type: 'cookie' | 'bearer'
   expires_at: string

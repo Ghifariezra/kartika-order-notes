@@ -18,6 +18,7 @@ export class AuthController {
     private publicSessionResult(data: AuthResult) {
         return {
             user: data.user,
+            access_token: data.access_token,
             token_type: "Bearer" as const,
             session_type: "cookie" as const,
             expires_at: data.expires_at,
