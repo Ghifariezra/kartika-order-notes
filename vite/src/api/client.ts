@@ -1,3 +1,5 @@
+import { getAccessToken, setAccessToken } from '@/lib/auth-token'
+
 export const API_BASE_URL = __API_BASE_URL__.replace(/\/+$/, '')
 
 export interface ApiErrorDetail {
@@ -95,6 +97,11 @@ export async function apiRequest<T>(
 
   headers.set('Accept', 'application/json')
 
+  const token = getAccessToken()
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
+
   if (requestInit.body !== undefined && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
@@ -132,6 +139,7 @@ export async function apiRequest<T>(
 
   if (!response.ok) {
     if (response.status === 401 && requiresAuth) {
+      setAccessToken(null)
       unauthorizedHandler?.()
     }
 
