@@ -1,7 +1,9 @@
 import { ServiceUnavailableError, TooManyRequestsError } from "@/errors/http-error.js";
 import type { InternalParseChatRequest } from "@/schemas/services/chat/parse-chat.schema.js";
 
-const DEFAULT_AI_TIMEOUT_MS = 30_000;
+// Model AI gratis bisa butuh ~50 detik untuk chat panjang. Urutan batas waktu harus tetap:
+// FastAPI -> OpenRouter (75 detik) < Express (85 detik) < frontend (95 detik).
+const DEFAULT_AI_TIMEOUT_MS = 85_000;
 
 export interface AiParserClient {
     parseOrderChat(input: InternalParseChatRequest): Promise<unknown>;

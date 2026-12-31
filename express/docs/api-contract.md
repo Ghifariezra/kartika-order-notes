@@ -268,7 +268,7 @@ Error `/orders/parse-chat`:
 | 400 | `VALIDATION_ERROR` | `raw_chat` kosong / > 8000 / field lain tidak valid | Error di bawah textarea |
 | 429 | `RATE_LIMITED` | Lebih dari 10 request per menit per user | Pesan tunggu sebentar |
 | 429 | `AI_QUOTA_EXCEEDED` | Kuota API model habis | Pesan jelas + tombol **Isi Formulir Manual** |
-| 503 | `AI_SERVICE_UNAVAILABLE` | FastAPI mati / timeout (30 detik) / balasan tidak lolos `parseChatResultSchema` | Pesan jelas + tombol **Isi Formulir Manual** |
+| 503 | `AI_SERVICE_UNAVAILABLE` | FastAPI mati / timeout (85 detik) / balasan tidak lolos `parseChatResultSchema` | Pesan jelas + tombol **Isi Formulir Manual** |
 
 Express wajib memvalidasi balasan FastAPI dengan `parseChatResultSchema`; balasan tidak valid diperlakukan sebagai `503 AI_SERVICE_UNAVAILABLE` (jangan pernah meneruskan JSON mentah ke frontend).
 

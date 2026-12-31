@@ -1,3 +1,4 @@
+import { mock } from "node:test";
 import { expect } from "chai";
 import { ServiceUnavailableError, TooManyRequestsError } from "@/errors/http-error.js";
 import { type AiParserClient, HttpAiParserClient } from "@/infrastructure/ai-parser.client.js";
@@ -152,6 +153,38 @@ describe("HttpAiParserClient", () => {
             expect(caught).to.be.instanceOf(ServiceUnavailableError);
             expect((caught as ServiceUnavailableError).code).to.equal("AI_SERVICE_UNAVAILABLE");
             expect((caught as ServiceUnavailableError).statusCode).to.equal(503);
+        }
+    });
+
+    it("secara default menunggu balasan AI yang lambat dan baru memutus pada detik ke-85", async () => {
+        mock.timers.enable({ apis: ["setTimeout"] });
+        try {
+            let signal: AbortSignal | null | undefined;
+            let respond: (response: Response) => void = () => undefined;
+            const client = new HttpAiParserClient({
+                baseUrl: "https://ai.example.test",
+                fetchImpl: (_url, init) => {
+                    signal = init?.signal;
+                    return new Promise((resolve) => {
+                        respond = resolve;
+                    });
+                },
+            });
+
+            const pending = client.parseOrderChat({
+                raw_chat: "Pesan 10",
+                reference_date: "2026-12-18",
+            });
+
+            mock.timers.tick(84_999);
+            expect(signal?.aborted).to.equal(false);
+            mock.timers.tick(1);
+            expect(signal?.aborted).to.equal(true);
+
+            respond(new Response(JSON.stringify(validParsedPayload), { status: 200 }));
+            await pending;
+        } finally {
+            mock.timers.reset();
         }
     });
 });
