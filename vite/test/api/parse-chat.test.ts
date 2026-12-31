@@ -39,7 +39,9 @@ describe('classifyParseChatError', () => {
 describe('parseOrderChat mode live', () => {
   it('menggunakan PARSE_CHAT_MODE = live dan mengirim POST /orders/parse-chat dengan credentials', async () => {
     expect(PARSE_CHAT_MODE).toBe('live')
-    expect(PARSE_CHAT_TIMEOUT_MS).toBeGreaterThanOrEqual(30_000)
+    // Express memutus layanan AI pada 85 detik; frontend harus menunggu lebih lama agar pesan 503
+    // dari Express sampai ke pengguna.
+    expect(PARSE_CHAT_TIMEOUT_MS).toBeGreaterThan(85_000)
 
     const sampleResult: ParseChatResult = {
       outcome: 'parsed',

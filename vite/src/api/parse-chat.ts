@@ -4,7 +4,8 @@ import type { SourceChannel } from './orders'
 
 export const PARSE_CHAT_RAW_CHAT_MAX = 8000
 export const PARSE_CHAT_MODE = 'live' as const
-export const PARSE_CHAT_TIMEOUT_MS = 35_000
+/** Harus lebih lama dari batas waktu Express ke layanan AI (85 detik) agar pesan 503-nya terbaca. */
+export const PARSE_CHAT_TIMEOUT_MS = 95_000
 
 export type ParseChatSimulationMode =
   | 'normal'

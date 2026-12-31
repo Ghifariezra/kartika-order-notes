@@ -7,6 +7,9 @@ import json
 import logging
 import os
 import re
+import time
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeoutError
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
@@ -30,6 +33,10 @@ logger = logging.getLogger("kartika-render-api")
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
 OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "nvidia/nemotron-3.5-super-vl:free").strip()
 OPENROUTER_BASE_URL = os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").strip()
+# Total time for the OpenRouter call including retries. Express aborts after 85 s, so this must stay
+# lower; otherwise neither the LLM draft nor the TensorFlow Hybrid fallback reaches the user.
+OPENROUTER_DEADLINE_S = 75.0
+OPENROUTER_MAX_ATTEMPTS = 2
 INTERNAL_KEY = os.environ.get("INTERNAL_KEY", "").strip()
 ALLOW_RULE_FALLBACK = os.environ.get("ALLOW_RULE_FALLBACK", "false").lower() == "true"
 TF_MODEL_PATH = Path(os.environ.get("TF_MODEL_PATH", "kartika_tf_meal_model.keras"))
@@ -966,6 +973,41 @@ def _extract_json_object(raw_text: str) -> dict:
     return json.loads(txt[start:end + 1])
 
 
+def _create_completion(client: OpenAI, messages: list[dict]) -> openai.types.chat.ChatCompletion:
+    """Call OpenRouter within OPENROUTER_DEADLINE_S, retrying connection errors and 5xx once.
+
+    The call runs in a worker thread because httpx timeouts restart with every received byte and so
+    do not limit the total time. HTTP 429 is never retried: the SDK would sleep for Retry-After
+    (up to 60 s) before the fallback could run.
+    """
+    deadline = time.monotonic() + OPENROUTER_DEADLINE_S
+    executor = ThreadPoolExecutor(max_workers=1)
+    try:
+        for attempt in range(1, OPENROUTER_MAX_ATTEMPTS + 1):
+            remaining = max(deadline - time.monotonic(), 0.0)
+            future = executor.submit(
+                client.chat.completions.create,
+                model=OPENROUTER_MODEL,
+                temperature=0.0,
+                messages=messages,
+                extra_body={"reasoning": {"enabled": False}},  # 33-58 s with reasoning, 4-14 s without
+                timeout=remaining,
+            )
+            try:
+                return future.result(timeout=remaining)
+            except openai.APITimeoutError:
+                raise
+            except (openai.APIConnectionError, openai.InternalServerError) as exc:
+                if attempt == OPENROUTER_MAX_ATTEMPTS:
+                    raise
+                logger.info("OpenRouter attempt %d failed (%s); retrying", attempt, type(exc).__name__)
+            except FuturesTimeoutError:
+                raise TimeoutError(f"no complete response within {OPENROUTER_DEADLINE_S:g} s") from None
+        raise AssertionError("unreachable")
+    finally:
+        executor.shutdown(wait=False)
+
+
 def parse_with_openrouter(prep: PreprocessResult, *, source_channel_hint: SourceChannel | None = None) -> ParseOrderChatResponse:
     if not prep.normalized_text.strip():
         return ParseOrderChatResponse(outcome="empty_input", warnings=["Teks chat kosong."], draft=None)
@@ -980,15 +1022,14 @@ def parse_with_openrouter(prep: PreprocessResult, *, source_channel_hint: Source
             "HTTP-Referer": "https://github.com/Ghifariezra/kartika-order-notes",
             "X-Title": "Kartika Order Notes AI",
         },
-        timeout=30.0,
+        max_retries=0,  # retries are handled by _create_completion
     )
     user_prompt = f"reference_date: {prep.reference_date}\nTeks chat (sudah disamarkan & dinormalisasi):\n---\n{prep.normalized_text}\n---"
 
     try:
-        resp = client.chat.completions.create(
-            model=OPENROUTER_MODEL,
-            temperature=0.0,
-            messages=[{"role": "system", "content": _SYSTEM_PROMPT}, {"role": "user", "content": user_prompt}],
+        resp = _create_completion(
+            client,
+            [{"role": "system", "content": _SYSTEM_PROMPT}, {"role": "user", "content": user_prompt}],
         )
     except Exception as exc:
         _log_openrouter_failure("chat.completions.create raised", exc=exc)
